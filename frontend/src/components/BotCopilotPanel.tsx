@@ -177,6 +177,17 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
             {selectedSignal?.environment?.news_message ?? 'Sin bloqueos'}
           </span>
         </div>
+
+        {selectedSignal?.environment?.next_event && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ color: 'var(--text-muted)' }}>Próximo dato:</span>
+            <span style={{ fontWeight: 600, textAlign: 'right', color: '#f8fafc' }}>
+              {selectedSignal.environment.next_event.country} {selectedSignal.environment.next_event.title}
+              {' · '}
+              {selectedSignal.environment.next_event.minutes} min
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Real-time Copilot Activity Logs */}

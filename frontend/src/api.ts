@@ -1,7 +1,10 @@
+import type { MarketUpdate } from './types';
+
 export const DEFAULT_API_BASE = 'http://127.0.0.1:8765';
 export const LOCAL_PANEL_URL = 'http://localhost:5180';
 export const SERVICE_ID = 'mt5-senales';
 const STORAGE_KEY = 'mt5quant.apiBase';
+const VIEW_TOKEN_KEY = 'mt5quant.viewToken';
 
 export function getApiBase(): string {
   const fromEnv = (import.meta.env.VITE_API_BASE as string | undefined)?.trim() ?? '';
@@ -39,7 +42,25 @@ export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(apiUrl(path), init);
 }
 
-export type EngineState = 'checking' | 'ok' | 'offline' | 'foreign';
+export function getViewToken(): string {
+  try {
+    return localStorage.getItem(VIEW_TOKEN_KEY)?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function setViewToken(token: string) {
+  const clean = token.trim();
+  try {
+    if (!clean) localStorage.removeItem(VIEW_TOKEN_KEY);
+    else localStorage.setItem(VIEW_TOKEN_KEY, clean);
+  } catch {
+    /* el celular vuelve a pedir la clave */
+  }
+}
+
+export type EngineState = 'checking' | 'ok' | 'offline' | 'foreign' | 'remote' | 'needs-key' | 'waiting';
 
 export interface EngineStatus {
   state: EngineState;
@@ -67,5 +88,33 @@ export async function checkEngine(): Promise<EngineStatus> {
     };
   } catch {
     return { ...base, state: 'foreign' };
+  }
+}
+
+export type RemoteView =
+  | { kind: 'market'; market: MarketUpdate }
+  | { kind: 'needs-key' }
+  | { kind: 'waiting' }
+  | { kind: 'unavailable' };
+
+export async function fetchRemoteMarket(): Promise<RemoteView> {
+  const token = getViewToken();
+  if (!token) return { kind: 'needs-key' };
+  try {
+    const res = await fetch('/api/view', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 401) {
+      setViewToken('');
+      return { kind: 'needs-key' };
+    }
+    if (res.status === 404) return { kind: 'waiting' };
+    if (!res.ok) return { kind: 'unavailable' };
+    const body = await res.json();
+    if (body?.type !== 'MARKET_UPDATE') return { kind: 'unavailable' };
+    return { kind: 'market', market: body };
+  } catch {
+    return { kind: 'unavailable' };
   }
 }

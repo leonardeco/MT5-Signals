@@ -19,7 +19,8 @@ from journal import journal_stats
 import backtest
 import forward
 from risk_guardian import DailyKillSwitch
-from news_filter import MarketEnvironmentFilter
+from news_filter import MarketEnvironmentFilter, desk_verdict
+import view_relay
 from quant_bot_copilot import QuantBotCopilot
 from database import (
     init_db, SessionLocal, TradeRecord, KillSwitchEvent,
@@ -34,6 +35,7 @@ backtest_results = backtest.load_results()
 backtest_running = False
 auto_trade_cooldown: dict[str, float] = {}
 latest_market: dict = {}
+view_publisher = view_relay.ViewPublisher()
 
 engine = QuantSignalEngine(risk_percent=1.0)
 kill_switch = DailyKillSwitch(max_daily_loss_pct=3.0, magic=MAGIC_NUMBER)
@@ -501,9 +503,24 @@ async def market_scanner_loop():
                 "bot_logs": bot_copilot.activity_logs,
                 "bot_mode": bot_copilot.mode,
                 "signals": sorted(signals, key=lambda x: x["score"], reverse=True),
-                "positions": positions_data
+                "positions": positions_data,
+                "verdict": desk_verdict(signals),
             }
             await clients.broadcast(latest_market)
+            now = time.time()
+            if view_publisher.due(now):
+                view_publisher.mark_started(now)
+                snapshot = dict(latest_market)
+
+                async def send_view(payload=snapshot):
+                    try:
+                        await asyncio.to_thread(view_publisher.publish, payload)
+                    except Exception as err:
+                        print(f"[Vista] No se pudo publicar la lectura del celular: {err}")
+                    finally:
+                        view_publisher.finish()
+
+                asyncio.create_task(send_view())
         except Exception as e:
             print(f"[Scanner Error]: {e}")
 
@@ -1003,6 +1020,15 @@ async def run_forward_endpoint():
         return {"running": False, "config": forward.load_config(), "results": results}
     finally:
         backtest_running = False
+
+
+@app.get("/view-access")
+def view_access(request: Request):
+    """La clave del celular. Solo el panel local de este PC puede pedirla."""
+    origin = request.headers.get("origin")
+    if origin not in ("http://localhost:5180", "http://127.0.0.1:5180"):
+        raise HTTPException(status_code=404, detail="No disponible")
+    return {"panel": "https://mt5-signals.vercel.app", "token": view_relay.ensure_view_token()}
 
 
 @app.get("/market")

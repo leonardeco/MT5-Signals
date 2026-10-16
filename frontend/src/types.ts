@@ -15,6 +15,15 @@ export interface Environment {
   calendar_ok?: boolean;
   correlation_ok: boolean;
   correlation_message: string;
+  next_event?: { country: string; title: string; minutes: number } | null;
+}
+
+export interface MarketVerdict {
+  status: 'SIN_DATOS' | 'NO_OPERAR' | 'ESPERAR' | 'ENTRADA';
+  headline: string;
+  detail: string;
+  symbol: string | null;
+  direction: 'BUY' | 'SELL' | null;
 }
 
 export type SignalState =
@@ -174,6 +183,8 @@ export interface MarketUpdate {
   bot_mode: 'SNIPER' | 'INSTITUTIONAL' | 'DYNAMIC';
   signals: TradingSignal[];
   positions: Position[];
+  verdict?: MarketVerdict;
+  published_at?: number;
 }
 
 export interface JournalStats {

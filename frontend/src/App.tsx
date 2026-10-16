@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import type { MarketUpdate, TradingSignal } from './types';
+import type { MarketUpdate, MarketVerdict, TradingSignal } from './types';
 import { Header } from './components/Header';
 import { LightweightChart } from './components/LightweightChart';
 import { SignalsPanel } from './components/SignalsPanel';
@@ -9,10 +9,29 @@ import { JournalPanel } from './components/JournalPanel';
 import { BacktestPanel } from './components/BacktestPanel';
 import { ForwardPanel } from './components/ForwardPanel';
 import { AlertTriangle, Info, RefreshCw, Eye } from 'lucide-react';
-import { apiFetch, checkEngine, getApiBase, LOCAL_PANEL_URL, wsUrl } from './api';
+import { apiFetch, checkEngine, fetchRemoteMarket, getApiBase, LOCAL_PANEL_URL, setViewToken, wsUrl } from './api';
 import type { EngineStatus } from './api';
 
 const WATCHLIST = ['XAUUSD', 'EURUSD', 'GBPUSD', 'US100', 'USDJPY'];
+
+const VERDICT_CLASS: Record<MarketVerdict['status'], string> = {
+  ENTRADA: 'notice-ok',
+  NO_OPERAR: 'notice-bad',
+  ESPERAR: 'notice-warn',
+  SIN_DATOS: 'notice-warn',
+};
+
+function VerdictBanner({ verdict }: { verdict: MarketVerdict }) {
+  return (
+    <div className={`notice ${VERDICT_CLASS[verdict.status]}`}>
+      <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+      <div>
+        <strong>{verdict.headline}</strong>
+        <div>{verdict.detail}</div>
+      </div>
+    </div>
+  );
+}
 
 const EMPTY_MARKET: MarketUpdate = {
   type: 'MARKET_UPDATE',
@@ -42,8 +61,10 @@ export const App: React.FC = () => {
   const [engine, setEngine] = useState<EngineStatus>({ state: 'checking', canTrade: false, localPanel: LOCAL_PANEL_URL });
   const [retryKey, setRetryKey] = useState(0);
   const toastTimeoutRef = useRef<any>(null);
-  const engineOk = engine.state === 'ok';
-  const readOnly = engineOk && !engine.canTrade;
+  const [viewDraft, setViewDraft] = useState('');
+  const remote = engine.state === 'remote';
+  const engineOk = engine.state === 'ok' || remote;
+  const readOnly = remote || (engine.state === 'ok' && !engine.canTrade);
   const isLocalPanel = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
   const showToast = (msg: string) => {
@@ -87,8 +108,27 @@ export const App: React.FC = () => {
       if (wsAlive) return;
       const status = await checkEngine();
       if (closed) return;
-      setEngine(status);
       if (status.state !== 'ok') {
+        if (!['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+          const view = await fetchRemoteMarket();
+          if (closed) return;
+          if (view.kind === 'market') {
+            setEngine({ state: 'remote', canTrade: false, localPanel: LOCAL_PANEL_URL });
+            apply(view.market);
+            return;
+          }
+          if (view.kind === 'needs-key') {
+            setEngine({ state: 'needs-key', canTrade: false, localPanel: LOCAL_PANEL_URL });
+            setMarketData(EMPTY_MARKET);
+            return;
+          }
+          if (view.kind === 'waiting') {
+            setEngine({ state: 'waiting', canTrade: false, localPanel: LOCAL_PANEL_URL });
+            setMarketData(EMPTY_MARKET);
+            return;
+          }
+        }
+        setEngine(status);
         setMarketData(EMPTY_MARKET);
         return;
       }
@@ -168,6 +208,65 @@ export const App: React.FC = () => {
         onToggleAutoTrading={handleToggleAutoTrading}
       />
 
+      {engine.state === 'needs-key' && (
+        <form
+          className="notice notice-info"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setViewToken(viewDraft);
+            setRetryKey((k) => k + 1);
+          }}
+        >
+          <Eye size={18} color="#38bdf8" style={{ flexShrink: 0 }} />
+          <div style={{ flex: 1 }}>
+            <strong>Escribe la clave del celular.</strong>
+            <div>
+              En casa, abre el panel local y cópiala del engranaje. Con esa clave ves las señales; desde el celular no se envían órdenes.
+            </div>
+            <input
+              value={viewDraft}
+              onChange={(e) => setViewDraft(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              style={{
+                marginTop: '8px',
+                width: '100%',
+                maxWidth: '360px',
+                padding: '8px 10px',
+                borderRadius: '8px',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                background: '#090e1a',
+                color: '#f8fafc',
+                fontFamily: 'var(--font-mono)',
+              }}
+            />
+          </div>
+          <div className="notice-actions">
+            <button className="btn-ghost" type="submit">Ver señales</button>
+          </div>
+        </form>
+      )}
+
+      {engine.state === 'waiting' && (
+        <div className="notice notice-warn">
+          <AlertTriangle size={18} color="#f59e0b" style={{ flexShrink: 0 }} />
+          <div>
+            <strong>La clave es correcta, pero el PC todavía no publica.</strong>
+            <div>Déjalo encendido, con MetaTrader abierto y <span className="num-mono">start_terminal.bat</span> en marcha.</div>
+          </div>
+        </div>
+      )}
+
+      {remote && (
+        <div className="notice notice-info">
+          <Eye size={18} color="#38bdf8" style={{ flexShrink: 0 }} />
+          <div>
+            <strong>Señales de tu PC.</strong> Esta vista llega desde casa cada pocos segundos.
+            Desde el celular no se envían órdenes ni se toca el kill switch.
+          </div>
+        </div>
+      )}
+
       {(engine.state === 'offline' || engine.state === 'foreign') && (
         <div className="notice notice-warn">
           <AlertTriangle size={20} color="#f59e0b" style={{ flexShrink: 0 }} />
@@ -207,7 +306,11 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {readOnly && (
+      {engineOk && marketData.verdict && (
+        <VerdictBanner verdict={marketData.verdict} />
+      )}
+
+      {readOnly && !remote && (
         <div className="notice notice-info">
           <Eye size={18} color="#38bdf8" style={{ flexShrink: 0 }} />
           <div style={{ flex: 1 }}>

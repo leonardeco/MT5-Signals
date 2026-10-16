@@ -90,6 +90,16 @@ def test_origins_file_is_read_only_unless_marked():
     assert read == {"https://panel.example", "https://otro.example"}
 
 
+def test_phone_key_is_only_shown_to_the_local_panel(tmp_path, monkeypatch):
+    monkeypatch.setattr(main.view_relay, "TOKEN_PATH", str(tmp_path / "viewer_token.local"))
+    hidden = client.get("/view-access", headers={"origin": VIEW})
+    assert hidden.status_code == 404
+    shown = client.get("/view-access", headers={"origin": FRONT})
+    assert shown.status_code == 200
+    assert shown.json()["panel"] == "https://mt5-signals.vercel.app"
+    assert shown.json()["token"] == client.get("/view-access", headers={"origin": FRONT}).json()["token"]
+
+
 def test_market_snapshot_is_available_before_the_scanner_runs():
     body = client.get("/market").json()
     assert body["type"] == "MARKET_UPDATE"

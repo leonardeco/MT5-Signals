@@ -102,6 +102,39 @@ def test_disk_cache_still_expires_after_max_age(tmp_path):
     assert not env["calendar_ok"] and env["news_blocked"]
 
 
+def test_calendar_uses_the_second_source_when_the_first_fails(monkeypatch):
+    calls = []
+
+    class Response:
+        def read(self):
+            return b'[{"impact":"High","country":"USD","title":"CPI","date":"2026-10-16T12:30:00-04:00"},{"impact":"Low","title":"ruido"}]'
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_open(req, timeout=5):
+        calls.append(req.full_url)
+        if len(calls) == 1:
+            raise OSError("429")
+        return Response()
+
+    monkeypatch.setattr(news_filter.urllib.request, "urlopen", fake_open)
+    events = news_filter.download_calendar()
+    assert len(calls) == 2
+    assert events == [{"impact": "High", "country": "USD", "title": "CPI", "date": "2026-10-16T12:30:00-04:00"}]
+
+
+def test_next_high_impact_event_is_reported_before_it_blocks():
+    f = MarketEnvironmentFilter(fetch=lambda: [event_in(90, "USD")], clock=Clock())
+    env = f.evaluate_environment("EURUSD")
+    assert not env["news_blocked"]
+    assert env["next_event"]["title"] == "NFP"
+    assert 80 <= env["next_event"]["minutes"] <= 100
+
+
 def test_unreadable_disk_cache_is_ignored(tmp_path):
     cache = tmp_path / "news.json"
     cache.write_text("{roto", encoding="utf-8")
@@ -111,7 +144,79 @@ def test_unreadable_disk_cache_is_ignored(tmp_path):
 
 # ---------- Exposición por divisa ----------
 
-from news_filter import exposure_check, exposure_legs  # noqa: E402
+from news_filter import desk_verdict, exposure_check, exposure_legs  # noqa: E402
+
+
+def _sig(symbol="EURUSD", **overrides):
+    base = {
+        "symbol": symbol,
+        "direction": "NEUTRAL",
+        "data_source": "MT5",
+        "executable": False,
+        "state": "SIN_SETUP",
+        "score": 40,
+        "lot_exceeds_risk": False,
+        "environment": {
+            "allowed": True,
+            "session_ok": True,
+            "calendar_ok": True,
+            "news_blocked": False,
+            "news_message": "Sin noticias de alto impacto cercanas",
+            "correlation_ok": True,
+        },
+    }
+    base.update(overrides)
+    return base
+
+
+def test_verdict_without_prices_is_no_entry():
+    verdict = desk_verdict([{"symbol": "EURUSD", "data_source": "OFFLINE", "direction": "NEUTRAL"}])
+    assert verdict["status"] == "SIN_DATOS"
+
+
+def test_verdict_outside_session_says_do_not_trade():
+    verdict = desk_verdict([_sig(environment={
+        "allowed": False, "session_ok": False, "calendar_ok": True, "news_blocked": False,
+        "news_message": "", "correlation_ok": True,
+    })])
+    assert verdict["status"] == "NO_OPERAR"
+    assert "horario" in verdict["headline"]
+
+
+def test_verdict_blocks_when_the_calendar_is_down():
+    verdict = desk_verdict([_sig(environment={
+        "allowed": False, "session_ok": True, "calendar_ok": False, "news_blocked": True,
+        "news_message": "Calendario de noticias no disponible", "correlation_ok": True,
+    })])
+    assert verdict["status"] == "NO_OPERAR"
+    assert "calendario" in verdict["headline"]
+
+
+def test_verdict_waits_for_the_trigger_when_the_market_is_clean():
+    verdict = desk_verdict([_sig(direction="BUY", state="EN_ZONA")])
+    assert verdict["status"] == "ESPERAR"
+    assert "gatillo" in verdict["detail"]
+
+
+def test_verdict_entry_requires_trigger_session_and_a_clear_calendar():
+    clean = _sig(direction="BUY", state="ACTIVADA", executable=True, score=80)
+    blocked = _sig("XAUUSD", direction="BUY", state="ACTIVADA", executable=True, score=90, environment={
+        "allowed": False, "session_ok": True, "calendar_ok": True, "news_blocked": True,
+        "news_message": "Noticia USD (NFP) en 3 min", "correlation_ok": True,
+    })
+    verdict = desk_verdict([blocked, clean])
+    assert verdict["status"] == "ENTRADA"
+    assert verdict["symbol"] == "EURUSD"
+    assert verdict["direction"] == "BUY"
+
+
+def test_verdict_news_window_blocks_every_pair():
+    verdict = desk_verdict([_sig(environment={
+        "allowed": False, "session_ok": True, "calendar_ok": True, "news_blocked": True,
+        "news_message": "Noticia USD (NFP) en 3 min", "correlation_ok": True,
+    })])
+    assert verdict["status"] == "NO_OPERAR"
+    assert "NFP" in verdict["detail"]
 
 
 def test_exposure_legs():

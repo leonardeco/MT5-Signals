@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { AccountInfo, RiskStatus } from '../types';
 import { ShieldAlert, ShieldCheck, Activity, RefreshCw, Settings } from 'lucide-react';
-import { DEFAULT_API_BASE, getApiBase, setApiBase } from '../api';
+import { apiUrl, DEFAULT_API_BASE, getApiBase, setApiBase } from '../api';
 import { BrandMark } from './BrandMark';
 
 interface HeaderProps {
@@ -30,6 +30,16 @@ export const Header: React.FC<HeaderProps> = ({
   const switchDisabled = isRiskLocked || !canTrade || !wsConnected;
   const [apiOpen, setApiOpen] = useState(false);
   const [apiDraft, setApiDraft] = useState(getApiBase);
+  const [phoneKey, setPhoneKey] = useState('');
+
+  const openSettings = () => {
+    setApiDraft(getApiBase());
+    setApiOpen((open) => !open);
+    fetch(apiUrl('/view-access'))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => setPhoneKey(body?.token ?? ''))
+      .catch(() => setPhoneKey(''));
+  };
   const money = (n?: number) => (n ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
@@ -213,7 +223,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div style={{ position: 'relative' }}>
             <button
-              onClick={() => { setApiDraft(getApiBase()); setApiOpen((v) => !v); }}
+              onClick={openSettings}
               title="Dirección del motor"
               style={{
                 padding: '10px',
@@ -246,6 +256,13 @@ export const Header: React.FC<HeaderProps> = ({
                   boxShadow: '0 12px 40px rgba(0,0,0,0.45)',
                 }}
               >
+                {phoneKey && (
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '10px' }}>
+                    Clave del celular, para ver las señales en https://mt5-signals.vercel.app fuera de casa.
+                    Desde el celular no se opera.
+                    <div className="num-mono" style={{ marginTop: '4px', color: '#f8fafc', wordBreak: 'break-all' }}>{phoneKey}</div>
+                  </div>
+                )}
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>
                   Dirección del motor. En este PC es {DEFAULT_API_BASE}; deja el campo vacío para volver a ella.
                 </div>

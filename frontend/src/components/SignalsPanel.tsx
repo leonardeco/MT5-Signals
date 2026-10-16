@@ -335,13 +335,23 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                     </span>
                   )}
 
-                  {!isNeutral && sig.executable && readOnly && (
+                  {!isNeutral && sig.executable && sig.environment && !sig.environment.allowed && (
+                    <span style={{ fontSize: '0.7rem', color: '#f59e0b', textAlign: 'right', maxWidth: '220px' }}>
+                      No operar: {sig.environment.news_blocked
+                        ? sig.environment.news_message
+                        : sig.environment.session_ok
+                        ? sig.environment.correlation_message
+                        : sig.environment.session_message}
+                    </span>
+                  )}
+
+                  {!isNeutral && sig.executable && readOnly && sig.environment?.allowed && (
                     <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                       Solo lectura: opera desde el panel local
                     </span>
                   )}
 
-                  {!isNeutral && sig.executable && !readOnly && (
+                  {!isNeutral && sig.executable && !readOnly && sig.environment?.allowed && (
                     <button
                       onClick={(e) => handleExecute(sig, e)}
                       disabled={executing === sig.symbol}
