@@ -199,6 +199,22 @@ export interface MarketUpdate {
   positions: Position[];
   verdict?: MarketVerdict;
   published_at?: number;
+  paused?: boolean;
+  strategies?: Record<string, StrategyInfo>;
+}
+
+export type StrategyStage = 'SOMBRA' | 'ENSAYO_DEMO' | 'REAL_MICRO' | 'REAL';
+
+export interface StrategyInfo {
+  stage: StrategyStage;
+  since: string | null;
+  reason: string;
+  name: string;
+  can_send: boolean;
+  send_reason: string;
+  live: { n: number; avg_r: number | null };
+  expected_r: number;
+  symbols?: Record<string, { estado: string; periodo?: string | null }>;
 }
 
 export interface JournalStats {

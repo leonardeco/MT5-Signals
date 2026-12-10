@@ -47,19 +47,25 @@ def normalize_volume(volume: float, vmin: float, vmax: float, step: float) -> fl
     return round(stepped, decimals)
 
 
-def validate_levels(direction: str, price: float, sl: float, tp: float, min_distance: float) -> Optional[str]:
-    """Devuelve un mensaje de error si SL/TP están del lado equivocado o más cerca que el mínimo del broker."""
-    if sl <= 0 or tp <= 0:
-        return "La orden necesita Stop Loss y Take Profit"
+def validate_levels(direction: str, price: float, sl: float, tp: float, min_distance: float,
+                    require_tp: bool = True) -> Optional[str]:
+    """Devuelve un mensaje de error si SL/TP están del lado equivocado o más cerca que el mínimo del broker.
+
+    `require_tp=False` solo lo usa H-B, que sale por tiempo: entonces tp=0 significa «sin TP» (el SL sigue siendo
+    obligatorio).
+    """
+    if sl <= 0 or (require_tp and tp <= 0):
+        return "La orden necesita Stop Loss y Take Profit" if require_tp else "La orden necesita Stop Loss"
+    has_tp = tp > 0
     if direction == "BUY":
-        if not (sl < price < tp):
+        if not (sl < price and (not has_tp or price < tp)):
             return f"Niveles inválidos para BUY: se requiere SL < precio < TP (SL {sl}, precio {price}, TP {tp})"
-        if (price - sl) < min_distance or (tp - price) < min_distance:
+        if (price - sl) < min_distance or (has_tp and (tp - price) < min_distance):
             return f"SL/TP a menos de la distancia mínima del broker ({min_distance})"
     elif direction == "SELL":
-        if not (tp < price < sl):
+        if not (price < sl and (not has_tp or tp < price)):
             return f"Niveles inválidos para SELL: se requiere TP < precio < SL (TP {tp}, precio {price}, SL {sl})"
-        if (sl - price) < min_distance or (price - tp) < min_distance:
+        if (sl - price) < min_distance or (has_tp and (price - tp) < min_distance):
             return f"SL/TP a menos de la distancia mínima del broker ({min_distance})"
     else:
         return f"Dirección desconocida: {direction}"
@@ -105,6 +111,7 @@ def send_market_order(
     magic: int,
     comment: str,
     deviation: int = 25,
+    require_tp: bool = True,
 ):
     """Envía una orden a mercado validada. Devuelve (resultado_mt5 | None, mensaje_error | None, volumen_enviado)."""
     direction = direction.upper()
@@ -124,19 +131,20 @@ def send_market_order(
         if attempt:
             time.sleep(RETRY_PAUSE_SECONDS)
         result, last_error, retry = _send_once(broker_symbol, direction, is_buy, vol, sl, tp, magic, comment,
-                                               deviation, info, min_distance)
+                                               deviation, info, min_distance, require_tp)
         if result is not None or not retry:
             return result, last_error, vol
     return None, last_error, vol
 
 
-def _send_once(broker_symbol, direction, is_buy, vol, sl, tp, magic, comment, deviation, info, min_distance):
+def _send_once(broker_symbol, direction, is_buy, vol, sl, tp, magic, comment, deviation, info, min_distance,
+               require_tp: bool = True):
     """Un intento con el tick actual. Devuelve (resultado | None, error | None, reintentar_con_tick_nuevo)."""
     tick = mt5.symbol_info_tick(broker_symbol)
     if not tick or tick.bid <= 0:
         return None, retcode_message(10021), True
     price = tick.ask if is_buy else tick.bid
-    err = validate_levels(direction, price, sl, tp, min_distance)
+    err = validate_levels(direction, price, sl, tp, min_distance, require_tp)
     if err:
         return None, err, False
 
@@ -177,6 +185,40 @@ def _send_once(broker_symbol, direction, is_buy, vol, sl, tp, magic, comment, de
         if result.retcode != 10030:
             return None, last_error, result.retcode in RETRY_RETCODES
     return None, last_error, False
+
+
+def close_position(position, comment: str, deviation: int = 30):
+    """Cierra a mercado una posición entera (orden opuesta con `position`). Devuelve (resultado | None, error | None)."""
+    info = mt5.symbol_info(position.symbol)
+    tick = mt5.symbol_info_tick(position.symbol)
+    if not info or not tick or tick.bid <= 0:
+        return None, f"Sin cotización para cerrar #{position.ticket}"
+    is_buy = position.type == mt5.POSITION_TYPE_BUY
+    request = {
+        "action": mt5.TRADE_ACTION_DEAL,
+        "position": position.ticket,
+        "symbol": position.symbol,
+        "volume": position.volume,
+        "type": mt5.ORDER_TYPE_SELL if is_buy else mt5.ORDER_TYPE_BUY,
+        "price": tick.bid if is_buy else tick.ask,
+        "deviation": deviation,
+        "magic": position.magic,
+        "comment": comment[:31],
+        "type_time": mt5.ORDER_TIME_GTC,
+    }
+    last_error = "Sin respuesta del broker"
+    for filling in _filling_modes(info):
+        request["type_filling"] = filling
+        result = mt5.order_send(request)
+        if result is None:
+            last_error = f"order_send falló: {mt5.last_error()}"
+            continue
+        if result.retcode in OK_RETCODES:
+            return result, None
+        last_error = retcode_message(result.retcode, result.comment)
+        if result.retcode != 10030:
+            break
+    return None, last_error
 
 
 def requested_price(result) -> float | None:

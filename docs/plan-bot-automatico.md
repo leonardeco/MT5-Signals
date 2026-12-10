@@ -161,6 +161,19 @@ Criterios:
 
 ### Fase 4 · Ejecutores y puertas por estrategia (3-4 sesiones)
 
+**Estado (10-dic-2026): construida.**
+
+Decisiones del dueño (10-dic-2026):
+- las dos estrategias pasan a ensayo en la demo;
+- la exposición se cuenta **por estrategia**: el límite de 2 por divisa solo cuenta las posiciones del motor intradía, y H-B tiene su propio presupuesto de 1R por símbolo;
+- H-B lleva un **stop de emergencia a 3R** en el broker, que es una pequeña desviación del backtest, documentada.
+
+Cómo quedó:
+- `estrategias.py` define las etapas y sus reglas. Subir siempre lo decide el dueño desde el panel; bajar a sombra es automático si hay degradación. Esto cambia el plan original, que preveía subidas automáticas: así es más seguro.
+- `hb_executor.py` usa la rejilla y la señal de `h_b.py` (congelado). Un test comprueba que elige los mismos días y la misma dirección que `tsmom_trades`.
+- El panel tiene la tarjeta «Estrategias y etapas», y `/estado` las muestra.
+- Hay 37 tests nuevos (317 en total).
+
 El corazón del bot. Cada combinación de estrategia y símbolo vive en una de estas etapas:
 
 ```mermaid

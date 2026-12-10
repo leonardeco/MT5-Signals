@@ -40,6 +40,9 @@ INDEX_HINTS = ("US100", "USTEC", "NAS100", "NDX", "NQ100")
 CURRENCIES = ("XAU", "XAG", "EUR", "GBP", "JPY", "USD", "AUD", "CAD", "CHF", "NZD")
 
 
+HB_COMMENT_PREFIX = "H-B"  # hb_executor.TAG
+
+
 def exposure_legs(symbol: str) -> set[str]:
     """Riesgos que mueve un símbolo: las dos divisas de un par, el oro, o el índice (US100 cuenta como índice)."""
     sym = symbol.upper()
@@ -177,6 +180,8 @@ class MarketEnvironmentFilter:
             positions = mt5.positions_get() or []
         except Exception:
             positions = []
+        # Exposición por estrategia (decisión del 10-dic-2026): las posiciones de H-B tienen su propio presupuesto
+        positions = [p for p in positions if not str(getattr(p, "comment", "")).startswith(HB_COMMENT_PREFIX)]
 
         corr_ok, corr_msg = exposure_check(symbol, [p.symbol for p in positions], self.max_usd_correlated_trades)
 

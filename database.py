@@ -37,6 +37,8 @@ class TradeRecord(Base):
     r_multiple = Column(Float, nullable=True)       # resultado en R (beneficio / dinero en riesgo al SL inicial)
     mae_r = Column(Float, nullable=True)            # peor excursión en contra durante la operación, en R
     mfe_r = Column(Float, nullable=True)            # mejor excursión a favor, en R
+    # Fase 4: MOTOR | H-B. En H-B, sl_initial es la referencia de 1R (entrada ∓ σ·√21), no el stop del broker (3R)
+    strategy = Column(String(10), nullable=True, index=True)
 
 class KillSwitchEvent(Base):
     __tablename__ = "kill_switch_events"
@@ -109,7 +111,7 @@ def save_setting(key: str, value, session_factory=None) -> bool:
 
 TRADE_RECORD_ADDED_COLUMNS = {
     "tp1": "FLOAT", "group_id": "INTEGER", "leg": "VARCHAR(10)", "requested_price": "FLOAT",
-    "r_multiple": "FLOAT", "mae_r": "FLOAT", "mfe_r": "FLOAT",
+    "r_multiple": "FLOAT", "mae_r": "FLOAT", "mfe_r": "FLOAT", "strategy": "VARCHAR(10)",
 }
 
 def init_db():

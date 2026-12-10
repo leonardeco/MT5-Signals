@@ -40,6 +40,27 @@ El auto-trading y el modo del copiloto se guardan en la base de datos: tras un r
 Los registros están en `logs\vigilante.log` (reinicios y alertas) y `logs\motor.log` (salida del motor). El panel
 local sigue funcionando igual: con el motor ya en marcha, `start_terminal.bat` solo abre el panel.
 
+## Estrategias y etapas
+
+La tarjeta **Estrategias y etapas** del panel local muestra cada estrategia: el motor intradía y H-B (tendencia de
+12 meses en D1). Para cada una se ve:
+- su etapa;
+- si puede enviar órdenes con la cuenta conectada, y si no, por qué;
+- su resultado en vivo desde que entró en la etapa.
+
+| Etapa | Qué hace |
+|---|---|
+| Sombra | Mide sin operar |
+| Ensayo en demo | Opera sola **solo en una cuenta demo**, aunque no tenga ventaja demostrada, para medir la ejecución real |
+| Real 0,25 % / Real 1 % | Exigen evidencia, 30 planes sin degradación y `MT5_ALLOW_REAL=true` |
+
+Para que una estrategia opere hacen falta su etapa **y** el interruptor de auto-trading encendido. `/pausar` en
+Telegram detiene las entradas nuevas de las dos. Si una estrategia rinde en vivo claramente peor que lo esperado,
+vuelve sola a sombra y te avisa.
+
+H-B abre una posición por símbolo cada 21 sesiones, a partir de la 01:00 del servidor, con un stop de emergencia a 3R,
+y la cierra al empezar el periodo siguiente. Su estado por símbolo aparece en la misma tarjeta.
+
 ## EA Guardián (protección dentro de MetaTrader)
 
 Es un asesor experto que vive en MetaTrader y **solo protege**: nunca abre operaciones y solo toca las del bot

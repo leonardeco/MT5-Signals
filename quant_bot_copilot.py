@@ -79,6 +79,8 @@ class QuantBotCopilot:
             if pos.sl == 0.0:
                 continue
             meta = (trade_meta or {}).get(pos.ticket, {})
+            if meta.get("leg") == "HB" or str(getattr(pos, "comment", "")).startswith("H-B"):
+                continue  # H-B sale por tiempo (21 sesiones): sin parciales, trailing ni breakeven
             if meta.get("leg") == "TP1":
                 continue  # su TP la cierra el broker
             if meta.get("leg") == "TP2":

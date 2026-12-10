@@ -35,6 +35,9 @@ import view_relay
 import bot_runtime
 import alertas
 import guardian
+import estrategias
+import hb_executor
+from execution import close_position, send_market_order
 from quant_bot_copilot import QuantBotCopilot
 from database import (
     init_db, SessionLocal, TradeRecord, KillSwitchEvent,
@@ -60,6 +63,9 @@ _command_poller = None
 _last_signal_state: dict[str, str] = {}
 _calendar_ok: Optional[bool] = None
 PERIODIC_CHECK_SECONDS = 60
+# Fase 4: etapa de cada estrategia (SOMBRA, ENSAYO_DEMO, REAL_MICRO, REAL), guardada en bot_settings["etapas"]
+strategy_stages: dict = estrategias.normalize(None)
+_strategy_live: dict = {}   # estrategia -> estadísticas en vivo desde que entró en su etapa (se recalcula cada minuto)
 RULES_CHECK_SECONDS = 6 * 3600
 _last_periodic_check = 0.0
 _last_rules_check = 0.0
@@ -195,6 +201,7 @@ def signal_alerts(signals: list[dict], last_state: dict[str, str]) -> list[tuple
 def periodic_checks(now: float) -> None:
     """Cada minuto, desde el escáner: calendario de noticias, reglas congeladas y resumen diario."""
     global _calendar_ok, _last_rules_check
+    check_degradation()
     ok, msg = env_filter.calendar_status()
     if _calendar_ok is not None and ok != _calendar_ok:
         notifier.notify("🗞️ Calendario de noticias recuperado: vuelven a permitirse entradas." if ok else
@@ -230,6 +237,116 @@ def start_command_poller() -> None:
         "reanudar": lambda: set_paused(False, "Telegram"),
     })
     _command_poller.start()
+
+
+def stage_of(strategy: str) -> str:
+    return strategy_stages.get(strategy, {}).get("stage", estrategias.SOMBRA)
+
+
+def live_r_since(strategy: str, since_iso: Optional[str]) -> list[float]:
+    """R de cada plan cerrado de la estrategia desde `since_iso` (las dos patas de un plan suman en uno)."""
+    try:
+        with SessionLocal() as db:
+            q = db.query(TradeRecord).filter(TradeRecord.status == "CLOSED", TradeRecord.r_multiple.isnot(None))
+            if strategy == estrategias.MOTOR:
+                q = q.filter((TradeRecord.strategy == strategy) | (TradeRecord.strategy.is_(None)))
+            else:
+                q = q.filter(TradeRecord.strategy == strategy)
+            if since_iso:
+                since = datetime.fromisoformat(since_iso).astimezone().replace(tzinfo=None)
+                q = q.filter(TradeRecord.close_time >= since)
+            plans: dict = {}
+            for t in q.all():
+                key = t.group_id or t.ticket
+                plans[key] = plans.get(key, 0.0) + (t.r_multiple or 0.0)
+        return list(plans.values())
+    except Exception as e:
+        print(f"[Etapas] No se pudo leer la bitácora de {strategy}: {e}")
+        return []
+
+
+def expected_r(strategy: str) -> float:
+    cfg = forward.load_config() or {}
+    return float((cfg.get("esperado_r") or {}).get(strategy, 0.0))
+
+
+def evidence_ok(strategy: str) -> bool:
+    if strategy == estrategias.HB:
+        return estrategias.hb_evidence_ok(forward.load_results())
+    # Motor: alguna pareja pasa la puerta del backtest (y al operar en real se exige además en ese par)
+    return any(history_allows_auto(history_for(sym, 100)) for sym in WATCHLIST)
+
+
+def set_stage(strategy: str, target: str, reason: str) -> dict:
+    strategy_stages[strategy] = {"stage": target, "since": estrategias.now_iso(), "reason": reason}
+    save_setting("etapas", strategy_stages)
+    hb_runner.done.clear()  # el ejecutor de H-B reevalúa hoy con la etapa nueva
+    msg = f"🎚️ {estrategias.NAMES[strategy]}: etapa {target} ({reason})"
+    bot_copilot.log_event(msg, "SYSTEM")
+    notifier.notify(msg)
+    return strategy_stages[strategy]
+
+
+def request_stage(strategy: str, target: str) -> tuple[bool, str]:
+    """Cambio pedido por el dueño desde el panel local: subir exige las condiciones de estrategias.check_transition."""
+    if strategy not in estrategias.STRATEGIES:
+        return False, f"Estrategia desconocida: {strategy}"
+    current = strategy_stages[strategy]
+    ok, why = estrategias.check_transition(
+        current["stage"], target, demo=bool(account_state.get("demo")), allow_real=ALLOW_REAL,
+        evidence_ok=evidence_ok(strategy), live_rs=live_r_since(strategy, current.get("since")),
+        expected_r=expected_r(strategy),
+    )
+    if ok:
+        set_stage(strategy, target, f"{why} · decisión del dueño")
+    return ok, why
+
+
+def check_degradation() -> None:
+    """Bajar es automático: si en vivo rinde claramente peor que lo esperado, vuelve a SOMBRA."""
+    for s in estrategias.STRATEGIES:
+        st = strategy_stages[s]
+        rs = live_r_since(s, st.get("since"))
+        _strategy_live[s] = estrategias.live_stats(rs)
+        if st["stage"] != estrategias.SOMBRA and estrategias.degraded(rs, expected_r(s)):
+            set_stage(s, estrategias.SOMBRA, f"degradación: {_strategy_live[s]['avg_r']:+.2f}R en "
+                                              f"{len(rs)} planes, esperado {expected_r(s):+.2f}R")
+
+
+def strategies_snapshot() -> dict:
+    out = {}
+    for s in estrategias.STRATEGIES:
+        st = strategy_stages[s]
+        send_ok, send_why = estrategias.can_send(st["stage"], account_state, ALLOW_REAL)
+        out[s] = {**st, "name": estrategias.NAMES[s], "can_send": send_ok, "send_reason": send_why,
+                  "live": _strategy_live.get(s, {"n": 0, "avg_r": None}), "expected_r": expected_r(s)}
+    out[estrategias.HB]["symbols"] = dict(hb_runner.status)
+    return out
+
+
+def record_hb_trade(symbol: str, direction: str, volume: float, result, sl_ref: float) -> None:
+    with SessionLocal() as db:
+        db.add(TradeRecord(ticket=result.order, symbol=symbol, direction=direction, volume_initial=volume,
+                           entry_price=result.price, requested_price=requested_price(result), sl_initial=sl_ref,
+                           tp_initial=None, tp1=None, signal_score=None, group_id=None, leg="HB",
+                           strategy=estrategias.HB, status="OPEN"))
+        db.commit()
+
+
+def _download_d1(mt5_module, symbol: str, tf: str):
+    from research import data
+    return data.download_rates(mt5_module, symbol, tf)
+
+
+hb_runner = hb_executor.HBExecutor(
+    mt5=mt5, download_rates=_download_d1, resolve_symbol=resolve_symbol, send_market_order=send_market_order,
+    close_position=close_position, record_trade=record_hb_trade,
+    notify=lambda text, key=None: notifier.notify(text, key=key), magic=MAGIC_NUMBER,
+)
+
+
+def is_hb_position(p) -> bool:
+    return hb_executor.is_hb(p)
 
 
 def auto_trade_account_ok(state: dict, allow_real: bool) -> bool:
@@ -500,6 +617,7 @@ def open_plan(db, symbol: str, broker_symbol: str, direction: str, volume: float
             signal_score=score,
             group_id=group,
             leg=leg,
+            strategy=estrategias.MOTOR,
             status="OPEN",
         ))
     if legs:
@@ -614,7 +732,9 @@ async def market_scanner_loop():
                     try:
                         positions_raw = mt5.positions_get() or []
                         broker_to_watch = {resolve_symbol(w): w for w in WATCHLIST}
-                        active_symbols = {broker_to_watch.get(p.symbol, p.symbol) for p in positions_raw}
+                        # Por estrategia: una posición de H-B no ocupa el símbolo para el motor intradía
+                        active_symbols = {broker_to_watch.get(p.symbol, p.symbol) for p in positions_raw
+                                          if not is_hb_position(p)}
                     except Exception:
                         positions_raw = []
                 else:
@@ -655,7 +775,10 @@ async def market_scanner_loop():
                             and env["allowed"]
                             and res["bot_approved"]
                             and res.get("executable")
-                            and history_allows_auto(res.get("history"))
+                            and estrategias.motor_signal_allowed(stage_of(estrategias.MOTOR),
+                                                                 bool(account_state.get("demo")),
+                                                                 history_allows_auto(res.get("history")))
+                            and estrategias.can_send(stage_of(estrategias.MOTOR), account_state, ALLOW_REAL)[0]
                             and auto_trade_gates_ok(account_state, ALLOW_REAL, bot_paused)
                             and sym not in active_symbols
                             and time.time() >= auto_trade_cooldown.get(sym, 0.0)
@@ -663,6 +786,12 @@ async def market_scanner_loop():
                             capped, cap_msg = risk_capped_volume(
                                 sym, res["broker_symbol"], res["direction"], res["recommended_lot"], res["sl"]
                             )
+                            if capped is not None:
+                                # Riesgo de la etapa: REAL_MICRO opera al 0,25 % (ensayo y real, al 1 %)
+                                sinfo = mt5.symbol_info(res["broker_symbol"])
+                                capped = estrategias.scale_volume(capped, stage_of(estrategias.MOTOR),
+                                                                  sinfo.volume_min, sinfo.volume_step) if sinfo else None
+                                cap_msg = cap_msg if capped is not None else "lote mínimo por encima del riesgo de la etapa"
                             if capped is None:
                                 legs, err = [], cap_msg
                             else:
@@ -682,6 +811,11 @@ async def market_scanner_loop():
                                 # Sin enfriamiento reintentaría la misma orden rechazada cada 1.5 s
                                 auto_trade_cooldown[sym] = time.time() + AUTO_TRADE_RETRY_SECONDS
                                 bot_copilot.log_event(f"⛔ Auto-trade {sym} no enviado: {err}", "CRITICAL")
+
+                if live_mode:
+                    hb_runner.run(stage_of(estrategias.HB), account_state, ALLOW_REAL,
+                                  auto_trade_gates_ok(account_state, ALLOW_REAL, bot_paused) and not risk_status["locked"],
+                                  auto_trading_enabled)
 
             # Prepare telemetry payload
             positions_data = []
@@ -733,6 +867,7 @@ async def market_scanner_loop():
                 "verdict": desk_verdict(signals),
                 "account_check": account_state,
                 "paused": bot_paused,
+                "strategies": strategies_snapshot(),
             }
             await clients.broadcast(latest_market)
             for text, key in signal_alerts(signals, _last_signal_state):
@@ -782,6 +917,7 @@ async def lifespan(app: FastAPI):
     init_db()
     auto_trading_enabled = bool(load_setting("autotrading", False))
     bot_paused = bool(load_setting("paused", False))
+    strategy_stages.update(estrategias.normalize(load_setting("etapas")))
     saved_mode = load_setting("bot_mode")
     if saved_mode:
         bot_copilot.set_mode(saved_mode)
@@ -1043,7 +1179,7 @@ def execute_trade(req: ExecuteSignalRequest):
     if stale:
         raise HTTPException(status_code=409, detail=f"Orden no enviada: {stale}")
     # Un doble clic abría dos planes (el doble de riesgo): una posición del bot por símbolo
-    if any(p.magic == MAGIC_NUMBER for p in (mt5.positions_get(symbol=broker_symbol) or [])):
+    if any(p.magic == MAGIC_NUMBER and not is_hb_position(p) for p in (mt5.positions_get(symbol=broker_symbol) or [])):
         raise HTTPException(status_code=409, detail=f"Orden no enviada: ya hay una posición del bot abierta en {req.symbol}")
 
     capped, cap_msg = risk_capped_volume(req.symbol, broker_symbol, req.direction, req.volume, req.sl)
@@ -1222,7 +1358,9 @@ def slippage_px(t) -> Optional[float]:
 def get_journal_stats():
     """Expectativa en R de las operaciones cerradas frente a la media neta del backtest de cada símbolo."""
     with SessionLocal() as db:
-        rows = db.query(TradeRecord).filter(TradeRecord.status == "CLOSED").all()
+        # La comparación es contra el backtest del motor intradía: H-B se mide aparte (/estrategias)
+        rows = db.query(TradeRecord).filter(TradeRecord.status == "CLOSED",
+                                            (TradeRecord.strategy != estrategias.HB) | TradeRecord.strategy.is_(None)).all()
         trades = [{"ticket": t.ticket, "symbol": t.symbol, "group_id": t.group_id, "volume": t.volume_initial,
                    "r_multiple": t.r_multiple, "mae_r": t.mae_r, "mfe_r": t.mfe_r, "slippage_px": slippage_px(t)}
                   for t in rows]
@@ -1363,6 +1501,25 @@ def get_market():
     }
 
 
+class StageRequest(BaseModel):
+    etapa: str
+
+
+@app.get("/estrategias")
+def get_strategies():
+    """Etapa de cada estrategia, si puede enviar órdenes con la cuenta conectada y su resultado en vivo."""
+    return strategies_snapshot()
+
+
+@app.post("/estrategias/{strategy}/etapa")
+def change_strategy_stage(strategy: str, req: StageRequest):
+    """Solo el panel con permiso de operar llega aquí (middleware). Subir exige las condiciones de la etapa."""
+    ok, why = request_stage(strategy, req.etapa.upper())
+    if not ok:
+        raise HTTPException(status_code=409, detail=why)
+    return strategies_snapshot()
+
+
 @app.get("/status")
 def get_status(request: Request):
     level = access_level(request.headers.get("origin"), bearer_from_header(request.headers.get("authorization")))
@@ -1391,4 +1548,5 @@ def get_status(request: Request):
         "account_check": account_state,
         "paused": bot_paused,
         "telegram": notifier.enabled,
+        "strategies": {s: v["stage"] for s, v in strategy_stages.items()},
     }

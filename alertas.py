@@ -210,6 +210,10 @@ def format_status(market: dict, paused: bool, autotrading: bool) -> str:
     active = [s for s in market.get("signals") or [] if s.get("state") == "ACTIVADA"]
     if active:
         lines.append("⚡ Activadas: " + ", ".join(f"{s['symbol']} {s.get('direction')}" for s in active))
+    stages = market.get("strategies") or {}
+    if stages:
+        lines.append("🎚️ Etapas: " + " · ".join(
+            f"{k} {v.get('stage')}" + ("" if v.get("can_send") else " (no envía)") for k, v in stages.items()))
     g = check.get("guardian") or {}
     if g.get("alive"):
         lines.append("🛡️ EA Guardián activo" + (" · KILL SWITCH" if g.get("locked") else "")

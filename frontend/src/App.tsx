@@ -8,6 +8,7 @@ import { PositionsPanel } from './components/PositionsPanel';
 import { JournalPanel } from './components/JournalPanel';
 import { BacktestPanel } from './components/BacktestPanel';
 import { ForwardPanel } from './components/ForwardPanel';
+import { StrategiesPanel } from './components/StrategiesPanel';
 import { AlertTriangle, Info, RefreshCw, Eye, Lock } from 'lucide-react';
 import { apiFetch, checkEngine, fetchRemoteMarket, getApiBase, LOCAL_PANEL_URL, openSocket as openEngineSocket, setViewToken } from './api';
 import type { EngineStatus } from './api';
@@ -444,6 +445,8 @@ export const App: React.FC = () => {
             onPositionClosed={(msg) => showToast(msg)}
             readOnly={readOnly}
           />
+
+          <StrategiesPanel strategies={marketData.strategies} readOnly={readOnly} onMessage={(msg) => showToast(msg)} />
 
           {/* key: vuelven a cargar sus datos cuando el motor aparece */}
           <BacktestPanel key={`bt-${engineOk}`} onMessage={(msg) => showToast(msg)} />

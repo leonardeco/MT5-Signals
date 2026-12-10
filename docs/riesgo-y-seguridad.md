@@ -17,6 +17,8 @@
 | Cuenta real | El auto-trading no opera en una cuenta real salvo `MT5_ALLOW_REAL=true` en `motor.env` | `main.py · auto_trade_account_ok` |
 | Un solo motor | El motor reserva el puerto local 47841 **antes** de conectar con MT5; un segundo motor no arranca | `bot_runtime.py`, `main.py · lifespan` |
 | Vigilante | Relanza el motor caído o colgado. Tras 10 reinicios en una hora se rinde y deja el auto-trading apagado | `vigilante.py` |
+| Etapas por estrategia | SOMBRA (no envía), ENSAYO_DEMO (solo en cuenta demo), REAL_MICRO (0,25 %) y REAL (1 %). Subir lo decide el dueño en el panel local. Para real hacen falta evidencia, 30 planes y `MT5_ALLOW_REAL`. Baja sola a sombra si en vivo rinde por debajo de lo esperado menos 2 errores estándar | `estrategias.py`, `main.py · request_stage` |
+| H-B | Una posición por símbolo y periodo de 21 sesiones, con riesgo 1R ≈ 1 % del balance. Stop de emergencia a 3R en el broker y sin TP: sale por tiempo. Nunca entra tarde si se perdió el día de rebalanceo. Su exposición no cuenta en el límite del motor intradía | `hb_executor.py` |
 | Telegram | Solo lectura más pausa: ningún comando abre ni cierra operaciones. Solo responde a `TELEGRAM_CHAT_ID`; al arrancar descarta los mensajes viejos, para que un `/pausar` de ayer no se aplique hoy. El token nunca aparece en logs ni errores | `alertas.py` |
 | Pausa | `/pausar` bloquea solo las entradas nuevas del bot y persiste tras reinicios; `/reanudar` no enciende el auto-trading | `main.py · set_paused` |
 
