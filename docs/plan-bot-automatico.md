@@ -123,7 +123,11 @@ Criterios:
 
 ### Fase 2 · Avisos y control desde el móvil (1-2 sesiones)
 
-- `bot/alertas.py`: Telegram con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `.env.local`, anti-spam por clase de alerta y el token ocultado en los logs.
+**Estado (10-dic-2026): construida.** Está en `alertas.py`, integrada en el motor y en el vigilante, con 38 tests. En vivo se comprobó que el motor arranca y funciona sin errores con los avisos activos; mientras no haya token, solo se escriben en el log. **Falta que crees el bot** con @BotFather y pongas `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `motor.env` (pasos en la [guía de uso](guia-de-uso.md#avisos-en-el-móvil-telegram)). Con eso se hace la prueba de punta a punta.
+
+De paso se corrigió un fallo de la fase 1: los tests de la API escribían el modo del copiloto en la base de datos real. Ahora `tests/conftest.py` aísla esos ajustes.
+
+- `alertas.py`: Telegram con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `motor.env`, anti-spam por clase de alerta y el token ocultado en los logs.
 - Eventos: señal ACTIVADA, orden enviada o rechazada (con el deslizamiento), kill switch, caída o reinicio, MT5 desconectado, calendario de noticias caducado, reglas congeladas modificadas.
 - Resumen diario a las 8:00 con saldo, R del día y de la semana, posiciones, estado de cada puerta y avance de la prueba a futuro.
 - Comandos de **solo lectura más pausa**: `/estado`, `/posiciones`, `/pausar`, `/reanudar`. Solo responde al `chat_id` configurado. **No hay comando para abrir operaciones.**

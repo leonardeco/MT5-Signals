@@ -40,6 +40,42 @@ El auto-trading y el modo del copiloto se guardan en la base de datos: tras un r
 Los registros están en `logs\vigilante.log` (reinicios y alertas) y `logs\motor.log` (salida del motor). El panel
 local sigue funcionando igual: con el motor ya en marcha, `start_terminal.bat` solo abre el panel.
 
+## Avisos en el móvil (Telegram)
+
+El motor y el vigilante avisan por Telegram de:
+- señales que pasan a ACTIVADA, e indican si tienen ventaja validada o son solo de lectura;
+- órdenes enviadas, con su deslizamiento, y órdenes rechazadas;
+- el kill switch;
+- caídas, cuelgues y reinicios del motor, y MetaTrader más de 10 minutos desconectado;
+- calendario de noticias caducado y reglas congeladas modificadas.
+
+Además, cada día a las 8:00 envían un resumen con saldo, día, R de las últimas 24 h y de 7 días, y la prueba a futuro.
+
+| Comando | Qué hace |
+|---|---|
+| `/estado` | Conexión, saldo, día, auto-trading, pausa y señales activadas |
+| `/posiciones` | Posiciones abiertas |
+| `/pausar` | El bot deja de abrir posiciones; las abiertas se siguen gestionando |
+| `/reanudar` | Quita la pausa. No enciende el auto-trading si estaba apagado |
+
+Desde Telegram **no se abren ni se cierran operaciones**. Solo responde a tu chat; los mensajes de otros chats se
+ignoran y quedan en el log.
+
+Configuración (una vez):
+1. En Telegram, habla con **@BotFather**, envía `/newbot` y guarda el token que te da.
+2. Copia `motor.env.example` a `motor.env` (si no lo tienes) y pega el token en `TELEGRAM_BOT_TOKEN=`.
+3. Escribe cualquier mensaje a tu bot nuevo y ejecuta:
+
+   ```powershell
+   python alertas.py chat-id
+   ```
+
+   Copia la línea `TELEGRAM_CHAT_ID=...` que muestra en `motor.env`.
+4. Comprueba que llega un mensaje con `python alertas.py prueba` y reinicia el motor con `.\servicio_motor.ps1 detener`
+   y `.\servicio_motor.ps1 iniciar`.
+
+El token es una contraseña: no lo compartas ni lo subas a git (`motor.env` está en `.gitignore`).
+
 ## Rutina diaria
 
 1. **Antes de la sesión** (02:00–15:00 hora de Colombia, lunes a viernes): comprueba que la banda roja «MT5 desconectado» no aparece y que el filtro de entorno no dice «Sin calendario».

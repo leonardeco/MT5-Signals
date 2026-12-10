@@ -9,7 +9,7 @@ Lanza el motor (`uvicorn main:app` en 127.0.0.1:8765) como proceso hijo y:
 - avisa si MT5 lleva mucho tiempo desconectado;
 - se detiene de forma ordenada al aparecer `logs/.detener_vigilante` (lo crea servicio_motor.ps1 detener).
 
-Las alertas van al log (logs/vigilante.log). La fase 2 del plan las enviará además a Telegram.
+Las alertas van al log (logs/vigilante.log) y, con TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID en motor.env, a Telegram.
 
 Uso:  python vigilante.py            (con consola)
       pythonw vigilante.py           (oculto; así lo lanza la tarea de Windows)
@@ -28,7 +28,9 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Deque, Optional
 
+import alertas
 import bot_runtime
+from engine_auth import load_env_file
 
 ROOT = bot_runtime.ROOT
 LOG_DIR = bot_runtime.LOG_DIR
@@ -54,6 +56,7 @@ for _stream in (sys.stdout, sys.stderr):  # consola cp1252: sin esto un emoji tu
 
 logger = logging.getLogger("VIGILANTE")
 motor_log = logging.getLogger("MOTOR")
+_notifier: Optional[alertas.Notifier] = None
 
 
 def setup_logging() -> None:
@@ -70,11 +73,19 @@ def setup_logging() -> None:
             sh = logging.StreamHandler(sys.stdout)
             sh.setFormatter(fmt)
             lg.addHandler(sh)
+    # Errores de envío a Telegram al mismo log. Los avisos en sí ya los registra alert(): sin duplicarlos.
+    tg = logging.getLogger("alertas")
+    tg.setLevel(logging.ERROR)
+    tg.propagate = False
+    for h in logging.getLogger("VIGILANTE").handlers:
+        tg.addHandler(h)
 
 
 def alert(text: str) -> None:
-    """Punto único de alertas. Fase 2: además de al log, a Telegram."""
+    """Punto único de alertas: al log y, si está configurado, a Telegram (síncrono: puede terminar justo después)."""
     logger.warning("ALERTA: %s", text)
+    if _notifier is not None and _notifier.enabled:
+        _notifier.send_now(f"🛡️ Vigilante: {text}")
 
 
 # ---------------------------------------------------------------- política de reinicios (pura, con tests)
@@ -183,7 +194,10 @@ def kill_motor(proc: subprocess.Popen) -> None:
 # ---------------------------------------------------------------- bucle
 
 def run() -> int:
+    global _notifier
     setup_logging()
+    load_env_file()  # motor.env: claves y Telegram (el motor lo lee por su cuenta)
+    _notifier = alertas.notifier_from_env()
     lock = bot_runtime.acquire_instance_lock(VIGILANTE_LOCK_PORT)
     if lock is None:
         logger.info("Ya hay un vigilante en marcha (puerto %s). Este termina.", VIGILANTE_LOCK_PORT)

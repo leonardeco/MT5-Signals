@@ -33,6 +33,7 @@ from risk_guardian import DailyKillSwitch
 from news_filter import MarketEnvironmentFilter, desk_verdict
 import view_relay
 import bot_runtime
+import alertas
 from quant_bot_copilot import QuantBotCopilot
 from database import (
     init_db, SessionLocal, TradeRecord, KillSwitchEvent,
@@ -49,6 +50,17 @@ ACCOUNT_CHECK_SECONDS = 60
 account_state: dict = bot_runtime.account_check(None, None, mt5)
 _account_checked_at = 0.0
 _instance_lock = None
+
+# Fase 2: avisos y control por Telegram (alertas.py). Sin TELEGRAM_* en motor.env, los avisos solo van al log.
+notifier = alertas.notifier_from_env()
+bot_paused = False            # /pausar: no abre posiciones nuevas; distinto del interruptor de auto-trading
+_command_poller = None
+_last_signal_state: dict[str, str] = {}
+_calendar_ok: Optional[bool] = None
+PERIODIC_CHECK_SECONDS = 60
+RULES_CHECK_SECONDS = 6 * 3600
+_last_periodic_check = 0.0
+_last_rules_check = 0.0
 backtest_results = backtest.load_results()
 backtest_running = False
 auto_trade_cooldown: dict[str, float] = {}
@@ -124,9 +136,99 @@ def refresh_account_state(force: bool = False) -> dict:
     return account_state
 
 
+def set_paused(paused: bool, source: str) -> str:
+    """Pausa del bot (Telegram). Las posiciones abiertas se siguen gestionando; solo se dejan de abrir nuevas."""
+    global bot_paused
+    bot_paused = bool(paused)
+    save_setting("paused", bot_paused)
+    msg = (f"⏸️ Bot EN PAUSA ({source}): no abre posiciones nuevas; las abiertas se siguen gestionando."
+           if bot_paused else f"▶️ Pausa retirada ({source}).")
+    if not bot_paused and not auto_trading_enabled:
+        msg += " El auto-trading sigue APAGADO: enciéndelo desde el panel local si quieres que opere."
+    bot_copilot.log_event(msg, "SYSTEM")
+    return msg
+
+
+def closed_r_since(hours: float) -> dict:
+    """Planes cerrados en las últimas `hours` horas y su R sumado (las dos patas de un plan cuentan como uno)."""
+    try:
+        with SessionLocal() as db:
+            rows = db.query(TradeRecord).filter(
+                TradeRecord.status == "CLOSED",
+                TradeRecord.close_time >= datetime.now() - timedelta(hours=hours),
+            ).all()
+        return {"n": len({r.group_id or r.ticket for r in rows}), "r": round(sum(r.r_multiple or 0.0 for r in rows), 2)}
+    except Exception as e:
+        print(f"[Resumen] No se pudo leer la bitácora: {e}")
+        return {"n": 0, "r": 0.0}
+
+
+def signal_alerts(signals: list[dict], last_state: dict[str, str]) -> list[tuple[str, str]]:
+    """Avisos (texto, clave) para las señales que ACABAN de pasar a ACTIVADA. Actualiza `last_state`."""
+    out = []
+    for sig in signals:
+        sym, state = sig.get("symbol"), sig.get("state")
+        if state == "ACTIVADA" and last_state.get(sym) != "ACTIVADA":
+            edge = "con ventaja validada: el auto-trading puede operarla" if sig.get("auto_eligible") else \
+                "SIN ventaja demostrada: solo lectura"
+            out.append((
+                f"⚡ {sym} {sig.get('direction')} ACTIVADA @ {sig.get('entry_price')} · SL {sig.get('sl')} · "
+                f"TP1 {sig.get('tp1')} · TP2 {sig.get('tp')}\n{edge}",
+                f"senal_{sym}_{sig.get('direction')}",
+            ))
+        if sym:
+            last_state[sym] = state or ""
+    return out
+
+
+def periodic_checks(now: float) -> None:
+    """Cada minuto, desde el escáner: calendario de noticias, reglas congeladas y resumen diario."""
+    global _calendar_ok, _last_rules_check
+    ok, msg = env_filter.calendar_status()
+    if _calendar_ok is not None and ok != _calendar_ok:
+        notifier.notify("🗞️ Calendario de noticias recuperado: vuelven a permitirse entradas." if ok else
+                        f"🗞️ Sin calendario de noticias reciente: se bloquean las entradas. {msg}", key="calendario")
+    _calendar_ok = ok
+
+    if now - _last_rules_check >= RULES_CHECK_SECONDS:
+        _last_rules_check = now
+        cfg = forward.load_config()
+        changed = forward.changed_rules(cfg) if cfg else []
+        if changed:
+            notifier.notify("🧊 Reglas congeladas modificadas: " + ", ".join(changed) +
+                            ". La prueba a futuro deja de valer desde ahora.", key="reglas")
+
+    now_local = datetime.now()
+    if alertas.summary_due(now_local, load_setting("summary_sent_on"), alertas.summary_hour()):
+        text = alertas.build_daily_summary(now_local, latest_market, bot_paused, auto_trading_enabled,
+                                           closed_r_since(24), closed_r_since(24 * 7), forward.load_results())
+        notifier.notify(text)
+        save_setting("summary_sent_on", now_local.strftime("%Y-%m-%d"))
+
+
+def start_command_poller() -> None:
+    """Comandos de Telegram en un hilo propio. Solo leen la última foto (nunca llaman a MT5 desde otro hilo)."""
+    global _command_poller
+    token, chat_id = alertas.settings_from_env()
+    if not (token and chat_id):
+        return
+    _command_poller = alertas.CommandPoller(alertas.TelegramClient(token), chat_id, {
+        "estado": lambda: alertas.format_status(latest_market, bot_paused, auto_trading_enabled),
+        "posiciones": lambda: alertas.format_positions(latest_market),
+        "pausar": lambda: set_paused(True, "Telegram"),
+        "reanudar": lambda: set_paused(False, "Telegram"),
+    })
+    _command_poller.start()
+
+
 def auto_trade_account_ok(state: dict, allow_real: bool) -> bool:
     """La cuenta permite operar solo: datos conocidos, Algo Trading encendido y demo (o real autorizada)."""
     return bool(state.get("known") and state.get("algo_trading") and (state.get("demo") or allow_real))
+
+
+def auto_trade_gates_ok(state: dict, allow_real: bool, paused: bool) -> bool:
+    """Puertas del bot que no dependen de la señal: cuenta apta y sin pausa (/pausar de Telegram)."""
+    return auto_trade_account_ok(state, allow_real) and not paused
 
 
 # In-memory Demo/Simulation state for when MT5 is offline
@@ -391,11 +493,22 @@ def open_plan(db, symbol: str, broker_symbol: str, direction: str, volume: float
         ))
     if legs:
         db.commit()
+        slips = []
+        for result, vol, leg in legs:
+            req = requested_price(result)
+            if req:
+                slips.append(f"{leg} {vol} L @ {result.price} (pedido {req}, desliz. {result.price - req:+.5g})")
+            else:
+                slips.append(f"{leg} {vol} L @ {result.price}")
+        notifier.notify(f"🚀 Orden {direction.upper()} {symbol} ({comment}): " + " · ".join(slips)
+                        + (f"\n⚠️ {err}" if err else ""))
+    else:
+        notifier.notify(f"⛔ Orden {direction.upper()} {symbol} rechazada: {err}", key=f"orden_rechazada_{symbol}")
     return legs, err
 
 
 async def market_scanner_loop():
-    global auto_trading_enabled, next_virtual_ticket, latest_market
+    global auto_trading_enabled, next_virtual_ticket, latest_market, _last_periodic_check
     last_mt5_reconnect_check = 0.0
 
     while True:
@@ -452,6 +565,8 @@ async def market_scanner_loop():
                     db.commit()
                     set_autotrading(False)
                     bot_copilot.log_event("🚨 Kill Switch Bloqueó el Trading Automático.", "CRITICAL")
+                    notifier.notify(f"🚨 KILL SWITCH: pérdida del día {risk_status['daily_pnl_pct']:.2f}%. "
+                                    "Entradas bloqueadas y auto-trading apagado.", key="kill_switch")
 
                 if live_mode:
                     sync_open_trades_with_mt5_history(db)
@@ -530,7 +645,7 @@ async def market_scanner_loop():
                             and res["bot_approved"]
                             and res.get("executable")
                             and history_allows_auto(res.get("history"))
-                            and auto_trade_account_ok(account_state, ALLOW_REAL)
+                            and auto_trade_gates_ok(account_state, ALLOW_REAL, bot_paused)
                             and sym not in active_symbols
                             and time.time() >= auto_trade_cooldown.get(sym, 0.0)
                         ):
@@ -606,8 +721,14 @@ async def market_scanner_loop():
                 "positions": positions_data,
                 "verdict": desk_verdict(signals),
                 "account_check": account_state,
+                "paused": bot_paused,
             }
             await clients.broadcast(latest_market)
+            for text, key in signal_alerts(signals, _last_signal_state):
+                notifier.notify(text, key=key)
+            if time.time() - _last_periodic_check >= PERIODIC_CHECK_SECONDS:
+                _last_periodic_check = time.time()
+                periodic_checks(_last_periodic_check)
             now = time.time()
             if view_publisher.due(now):
                 view_publisher.mark_started(now)
@@ -637,7 +758,7 @@ async def market_scanner_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _instance_lock, auto_trading_enabled
+    global _instance_lock, auto_trading_enabled, bot_paused
     # Antes de tocar MT5: uvicorn arranca el escáner antes de ocupar su puerto, y un segundo motor operaría
     _instance_lock = bot_runtime.acquire_instance_lock()
     if _instance_lock is None:
@@ -647,6 +768,7 @@ async def lifespan(app: FastAPI):
     bot_runtime.clear_stop_request()
     init_db()
     auto_trading_enabled = bool(load_setting("autotrading", False))
+    bot_paused = bool(load_setting("paused", False))
     saved_mode = load_setting("bot_mode")
     if saved_mode:
         bot_copilot.set_mode(saved_mode)
@@ -661,8 +783,13 @@ async def lifespan(app: FastAPI):
         bot_copilot.log_event("🟢 Terminal MetaTrader 5 conectado con éxito.", "SYSTEM")
 
     scanner_task = asyncio.create_task(market_scanner_loop())
+    start_command_poller()
+    notifier.notify("🟢 Motor en marcha" + (" · ⏸️ en pausa" if bot_paused else "")
+                    + f" · auto-trading {'encendido' if auto_trading_enabled else 'apagado'}.", key="motor_arranque")
     yield
     scanner_task.cancel()
+    if _command_poller is not None:
+        _command_poller.stop()
     try:
         mt5.shutdown()
     except Exception:
@@ -1248,4 +1375,6 @@ def get_status(request: Request):
         "autotrading": auto_trading_enabled,
         "bot_mode": bot_copilot.mode,
         "account_check": account_state,
+        "paused": bot_paused,
+        "telegram": notifier.enabled,
     }

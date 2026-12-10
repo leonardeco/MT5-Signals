@@ -17,6 +17,8 @@
 | Cuenta real | El auto-trading no opera en una cuenta real salvo `MT5_ALLOW_REAL=true` en `motor.env` | `main.py · auto_trade_account_ok` |
 | Un solo motor | El motor reserva el puerto local 47841 **antes** de conectar con MT5; un segundo motor no arranca | `bot_runtime.py`, `main.py · lifespan` |
 | Vigilante | Relanza el motor caído o colgado. Tras 10 reinicios en una hora se rinde y deja el auto-trading apagado | `vigilante.py` |
+| Telegram | Solo lectura más pausa: ningún comando abre ni cierra operaciones. Solo responde a `TELEGRAM_CHAT_ID`; al arrancar descarta los mensajes viejos, para que un `/pausar` de ayer no se aplique hoy. El token nunca aparece en logs ni errores | `alertas.py` |
+| Pausa | `/pausar` bloquea solo las entradas nuevas del bot y persiste tras reinicios; `/reanudar` no enciende el auto-trading | `main.py · set_paused` |
 
 **Límite conocido.** Mover la pata TP2 a breakeven sí necesita la app abierta.
 
