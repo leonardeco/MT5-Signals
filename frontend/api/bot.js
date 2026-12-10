@@ -1,6 +1,6 @@
-// GET /api/bot — lo que ve el celular (VIEW_TOKEN): último estado sincronizado, historial y estadísticas.
+// GET /api/bot — lo que ve la web o el celular (usuario autenticado): último estado sincronizado, historial y curva.
 // Funciona aunque el PC esté apagado: muestra lo último que el motor envió y cuándo.
-import { db, ensureSchema, isViewer } from './_lib.js';
+import { db, ensureSchema, resolveUser } from './_lib.js';
 
 function stats(rows) {
   // Un plan = sus patas (group_id); su R es la suma de las patas
@@ -28,10 +28,11 @@ function stats(rows) {
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ detail: 'Método no permitido' });
-  if (!isViewer(req)) return res.status(401).json({ detail: 'Clave incorrecta' });
-
   const sql = db();
   await ensureSchema(sql);
+  const user = await resolveUser(req, sql);
+  if (!user) return res.status(401).json({ detail: 'Inicia sesión para continuar' });
+
   const [status] = await sql`SELECT data, updated_at FROM bot_status WHERE id = 1`;
   const trades = await sql`SELECT * FROM trades ORDER BY COALESCE(close_time, open_time) DESC NULLS LAST LIMIT 300`;
   const events = await sql`SELECT ts, text FROM events ORDER BY ts DESC LIMIT 40`;
@@ -44,6 +45,7 @@ export default async function handler(req, res) {
 
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({
+    user,
     status: status?.data ?? null,
     synced_at: status?.updated_at ?? null,
     trades: trades.slice(0, 60),

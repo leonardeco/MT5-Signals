@@ -138,6 +138,48 @@ export async function checkEngine(): Promise<EngineStatus> {
   }
 }
 
+export interface CloudUser {
+  id: number;
+  email: string;
+  name: string;
+  role: 'admin' | 'viewer';
+}
+
+export async function fetchSessionUser(): Promise<CloudUser | null> {
+  const token = getViewToken();
+  if (!token) return null;
+  try {
+    const res = await fetch('/api/auth', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 401) {
+      setViewToken('');
+      return null;
+    }
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body?.user ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function logoutSession(): Promise<void> {
+  const token = getViewToken();
+  setViewToken('');
+  if (!token) return;
+  try {
+    await fetch('/api/auth', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'logout' }),
+    });
+  } catch {
+    /* sesión limpiada localmente */
+  }
+}
+
 export type RemoteView =
   | { kind: 'market'; market: MarketUpdate }
   | { kind: 'needs-key' }

@@ -65,7 +65,7 @@ def exposure_check(symbol: str, open_symbols: list[str], max_per_leg: int) -> tu
 
 
 class MarketEnvironmentFilter:
-    def __init__(self, session_start=2, session_end=15, news_window=15, max_usd_trades=2,
+    def __init__(self, session_start=2, session_end=16, news_window=15, max_usd_trades=2,
                  fetch=download_calendar, clock=time.time, cache_path: str | None = None):
         self.session_start_hour = session_start
         self.session_end_hour = session_end
@@ -198,7 +198,7 @@ class MarketEnvironmentFilter:
         }
 
 
-def desk_verdict(signals: list[dict]) -> dict:
+def desk_verdict(signals: list[dict], *, auto_demo: bool = False) -> dict:
     """Qué hace quien no quiere perder el capital: sin gatillo, sesión y calendario limpios, no hay entrada."""
     live = [s for s in signals if s.get("data_source") != "OFFLINE" and s.get("environment")]
     empty = {"symbol": None, "direction": None}
@@ -229,6 +229,8 @@ def desk_verdict(signals: list[dict]) -> dict:
             "direction": sig.get("direction"),
             "headline": f"Entrada lista: {sig.get('direction')} {sig.get('symbol')}",
             "detail": (
+                "Gatillo M5 confirmado en horario y sin noticia de alto impacto: el bot ejecuta automáticamente en Demo (lote 1 %, TP1/TP2 y salida a las 8 h)."
+                if auto_demo else
                 "Gatillo de 5 minutos confirmado, dentro del horario y sin noticia de alto impacto. "
                 "El backtest de este motor no demuestra ventaja: si entras, hazlo a mano, con el lote del 1 % y el stop del plan."
             ),
@@ -239,7 +241,10 @@ def desk_verdict(signals: list[dict]) -> dict:
             **empty,
             "status": "NO_OPERAR",
             "headline": "No operar: fuera de horario",
-            "detail": "La sesión operable es de 02:00 a 15:00, hora de Colombia, de lunes a viernes. Fuera de ahí no hay entrada.",
+            "detail": (
+                "Horario operativo intradía: lunes a viernes de 02:00 a 16:00 (hora de Colombia). "
+                "Fuera de esa ventana el Motor Intradía espera la próxima apertura y H-B vigila el cierre diario D1."
+            ),
         }
 
     if not any(env_of(s).get("calendar_ok", True) for s in live):
@@ -266,8 +271,10 @@ def desk_verdict(signals: list[dict]) -> dict:
         return {
             **empty,
             "status": "ESPERAR",
-            "headline": "Mercado operable, sin gatillo todavía",
+            "headline": "Bot Demo vigilando setups en horario" if auto_demo else "Mercado operable, sin gatillo todavía",
             "detail": (
+                f"Bot Demo activo mirando {names}. Abrirá la orden automáticamente cuando cierre el gatillo en M5.{extra}"
+                if auto_demo else
                 f"Horario y noticias permiten mirar {names}. "
                 f"La entrada solo aparece cuando cierre el gatillo en M5.{extra}"
             ),
@@ -287,13 +294,17 @@ def desk_verdict(signals: list[dict]) -> dict:
         return {
             **empty,
             "status": "ESPERAR",
-            "headline": "Mercado mixto: no hay entrada",
-            "detail": f"Algunos pares están junto a una noticia ({msg}). En el resto no hay setup. No se fuerza ninguna operación.",
+            "headline": "Mercado mixto: esperando setup limpio",
+            "detail": f"Algunos pares están junto a una noticia ({msg}). En el resto no hay setup todavía.",
         }
 
     return {
         **empty,
         "status": "ESPERAR",
-        "headline": "Mercado tranquilo: no hay entrada",
-        "detail": "Sesión abierta y sin noticia cercana, pero ningún par tiene un plan. No se opera por operar.",
+        "headline": "Bot Demo activo: escaneando mercados" if auto_demo else "Mercado tranquilo: no hay entrada",
+        "detail": (
+            "Sesión abierta (02:00 a 16:00 COL) y sin noticia cercana. Motor Intradía y H-B operarán solos en cuanto se confirme una entrada."
+            if auto_demo else
+            "Sesión abierta y sin noticia cercana, pero ningún par tiene un plan. No se opera por operar."
+        ),
     }

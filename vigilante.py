@@ -256,6 +256,11 @@ def run() -> int:
 
             if problem:
                 proc = None
+                if code == 0:
+                    # Recarga ordenada (.detener_motor): no es una caída y no molesta por Telegram
+                    logger.info("Recarga ordenada del motor completada (código 0). Relanzando en 1 s.")
+                    next_start = now + 1.0
+                    continue
                 policy.record(now)
                 if policy.should_give_up(now):
                     disable_autotrading()
@@ -263,7 +268,10 @@ def run() -> int:
                           "deja el auto-trading APAGADO. Revisa logs/motor.log.")
                     return 2
                 wait = policy.delay(now)
-                alert(f"{problem}. Reinicio {policy.recent(now)} de esta hora en {wait:.0f} s.")
+                logger.warning("%s. Reinicio %s de esta hora en %.0f s.", problem, policy.recent(now), wait)
+                # Solo avisar a Telegram si el problema se repite (>= 3 caídas en la hora), no por un hipo aislado
+                if policy.recent(now) >= 3:
+                    alert(f"{problem}. Reinicio {policy.recent(now)} de esta hora en {wait:.0f} s.")
                 next_start = now + wait
                 continue
 

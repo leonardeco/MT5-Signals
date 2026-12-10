@@ -1,11 +1,17 @@
-// Piezas comunes de las funciones de la nube (fase 8). Los archivos que empiezan por _ no son rutas en Vercel.
+// Piezas comunes de las funciones de la nube (fase 8 + cuentas de usuario y panel administrador).
+// Los archivos que empiezan por _ no son rutas en Vercel.
 //
-// - La base de datos (Neon, plan gratis) es una COPIA para ver el bot: la fuente de verdad es el SQLite del PC.
-// - Dos claves distintas:
-//     MT5_SYNC_TOKEN  la usa solo el motor para escribir historial;
-//     VIEW_TOKEN      la del celular: leer y pedir pausar/reanudar, nada más.
+// - La base de datos (Neon, plan gratis) guarda la copia del bot y las cuentas de acceso a la web.
+// - Separación de permisos:
+//     MT5_SYNC_TOKEN  la usa solo el motor del PC para escribir estado/operaciones;
+//     Sesión de usuario (app_sessions) o VIEW_TOKEN:
+//       · viewer: ver la cuenta demo, señales, curva y estrategias (solo lectura);
+//       · admin (leonardecojt@gmail.com): además puede pausar/reanudar el bot y gestionar usuarios (agregar/eliminar correos).
 import crypto from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
+
+export const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'leonardecojt@gmail.com').trim().toLowerCase();
+export const SESSION_DAYS = 30;
 
 export function bearer(req) {
   const raw = req.headers.authorization || req.headers.Authorization || '';
@@ -25,6 +31,37 @@ export function isMotor(req) {
 
 export function isViewer(req) {
   return sameSecret(bearer(req), (process.env.VIEW_TOKEN || '').trim());
+}
+
+export function normalizeEmail(raw) {
+  return String(raw || '').trim().toLowerCase();
+}
+
+export function validEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 160;
+}
+
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
+
+export function verifyPassword(password, stored) {
+  if (!stored || typeof stored !== 'string' || !stored.startsWith('scrypt:')) return false;
+  const parts = stored.split(':');
+  if (parts.length !== 3 || !parts[1] || !parts[2]) return false;
+  const derived = crypto.scryptSync(String(password), parts[1], 64);
+  const expected = Buffer.from(parts[2], 'hex');
+  return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+}
+
+export function createSessionToken() {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
+export function hashToken(token) {
+  return crypto.createHash('sha256').update(String(token || '')).digest('hex');
 }
 
 let sqlClient = null;
@@ -49,7 +86,43 @@ export async function ensureSchema(sql = db()) {
   await sql`CREATE TABLE IF NOT EXISTS equity_samples (
     ts timestamptz PRIMARY KEY, balance double precision NOT NULL, equity double precision NOT NULL)`;
   await sql`CREATE TABLE IF NOT EXISTS forward_reports (generated timestamptz PRIMARY KEY, data jsonb NOT NULL)`;
+  await sql`CREATE TABLE IF NOT EXISTS app_users (
+    id bigserial PRIMARY KEY,
+    email text UNIQUE NOT NULL,
+    name text NOT NULL DEFAULT '',
+    password_hash text,
+    role text NOT NULL DEFAULT 'viewer',
+    active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_login_at timestamptz)`;
+  await sql`CREATE TABLE IF NOT EXISTS app_sessions (
+    token_hash text PRIMARY KEY,
+    user_id bigint NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now())`;
+  await sql`CREATE TABLE IF NOT EXISTS app_config (
+    key text PRIMARY KEY,
+    value text NOT NULL)`;
   schemaReady = true;
+}
+
+export async function resolveUser(req, sql = null) {
+  const tok = bearer(req);
+  if (!tok) return null;
+  if (isViewer(req)) {
+    return { id: 0, email: ADMIN_EMAIL, name: 'Administrador', role: 'admin', via: 'view_token' };
+  }
+  const client = sql || db();
+  await ensureSchema(client);
+  const th = hashToken(tok);
+  const [row] = await client`
+    SELECT u.id, u.email, u.name, u.role, u.active
+    FROM app_sessions s
+    JOIN app_users u ON u.id = s.user_id
+    WHERE s.token_hash = ${th} AND s.expires_at > now()`;
+  if (!row || !row.active) return null;
+  const role = row.email === ADMIN_EMAIL ? 'admin' : row.role;
+  return { id: Number(row.id), email: row.email, name: row.name || '', role };
 }
 
 export function readJson(req) {

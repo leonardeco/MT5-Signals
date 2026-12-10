@@ -233,3 +233,13 @@ def test_exposure_blocks_only_the_saturated_currency():
     assert exposure_check("EURUSD", ["USTEC", "USTEC"], 2)[0]
     assert exposure_check("EURUSD", [], 2) == (True, "Exposición libre")
     assert exposure_check("GBPUSD", ["EURUSD", "EURUSD"], 2)[0]  # dos patas de la misma orden dividida
+
+
+def test_session_covers_wall_street_close_and_verdict_reflects_auto_demo():
+    f = MarketEnvironmentFilter(fetch=lambda: [], clock=Clock())
+    assert (f.session_start_hour, f.session_end_hour) == (2, 16)
+    ready = _sig(direction="BUY", state="ACTIVADA", executable=True, score=70)
+    v_demo = desk_verdict([ready], auto_demo=True)
+    assert v_demo["status"] == "ENTRADA" and "automáticamente en Demo" in v_demo["detail"]
+    calm_demo = desk_verdict([_sig()], auto_demo=True)
+    assert calm_demo["status"] == "ESPERAR" and "Bot Demo activo" in calm_demo["headline"]

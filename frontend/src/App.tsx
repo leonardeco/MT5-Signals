@@ -10,9 +10,14 @@ import { BacktestPanel } from './components/BacktestPanel';
 import { ForwardPanel } from './components/ForwardPanel';
 import { StrategiesPanel } from './components/StrategiesPanel';
 import { BotCloudView } from './components/BotCloudView';
-import { AlertTriangle, Info, RefreshCw, Eye, Lock } from 'lucide-react';
-import { apiFetch, checkEngine, fetchRemoteMarket, getApiBase, LOCAL_PANEL_URL, openSocket as openEngineSocket, setViewToken } from './api';
-import type { EngineStatus } from './api';
+import { AuthView } from './components/AuthView';
+import { AdminUsersView } from './components/AdminUsersView';
+import { AlertTriangle, Info, RefreshCw, Eye, Lock, Loader2, LogOut, Shield } from 'lucide-react';
+import {
+  apiFetch, checkEngine, fetchRemoteMarket, fetchSessionUser, getApiBase, LOCAL_PANEL_URL,
+  logoutSession, openSocket as openEngineSocket, setViewToken,
+} from './api';
+import type { CloudUser, EngineStatus } from './api';
 
 const WATCHLIST = ['XAUUSD', 'EURUSD', 'GBPUSD', 'US100', 'USDJPY'];
 
@@ -68,17 +73,37 @@ export const App: React.FC = () => {
   const engineOk = engine.state === 'ok' || remote;
   const readOnly = remote || (engine.state === 'ok' && !engine.canTrade);
   const isLocalPanel = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-  // Web publicada: pestaña «Bot» (copia en la nube, sirve con el PC apagado) y «Mercado» (vista en vivo del PC)
-  const [tab, setTab] = useState<'bot' | 'mercado'>(() => {
+  const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(!isLocalPanel);
+  // Web publicada: pestañas «Bot» (copia en Neon), «Mercado» (vista en vivo) y «Usuarios» (solo admin)
+  const [tab, setTab] = useState<'bot' | 'mercado' | 'usuarios'>(() => {
     try {
-      return (localStorage.getItem('mt5quant.tab') as 'bot' | 'mercado') || 'bot';
+      const saved = localStorage.getItem('mt5quant.tab');
+      return saved === 'mercado' || saved === 'usuarios' ? saved : 'bot';
     } catch {
       return 'bot';
     }
   });
-  const chooseTab = (t: 'bot' | 'mercado') => {
+  const chooseTab = (t: 'bot' | 'mercado' | 'usuarios') => {
     setTab(t);
     try { localStorage.setItem('mt5quant.tab', t); } catch { /* sin almacenamiento */ }
+  };
+
+  useEffect(() => {
+    if (isLocalPanel) return;
+    let active = true;
+    fetchSessionUser().then((u) => {
+      if (!active) return;
+      setCloudUser(u);
+      setAuthChecking(false);
+    });
+    return () => { active = false; };
+  }, [isLocalPanel]);
+
+  const handleLogout = async () => {
+    await logoutSession();
+    setCloudUser(null);
+    chooseTab('bot');
   };
 
   const showToast = (msg: string) => {
@@ -90,6 +115,7 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!isLocalPanel && !cloudUser) return;
     let ws: WebSocket | null = null;
     let closed = false;
     let wsAlive = false;
@@ -165,7 +191,7 @@ export const App: React.FC = () => {
       window.clearInterval(timer);
       ws?.close();
     };
-  }, [retryKey]);
+  }, [retryKey, isLocalPanel, cloudUser]);
 
   const postAction = async (path: string, body?: unknown) => {
     const res = await apiFetch(path, {
@@ -209,18 +235,74 @@ export const App: React.FC = () => {
     (s) => s.symbol === selectedSymbol
   );
 
-  const tabs = !isLocalPanel && (
-    <nav className="bot-tabs" aria-label="Vistas">
-      <button className={tab === 'bot' ? 'active' : ''} onClick={() => chooseTab('bot')}>🤖 Bot</button>
-      <button className={tab === 'mercado' ? 'active' : ''} onClick={() => chooseTab('mercado')}>📈 Mercado</button>
-    </nav>
+  const demoAutoActive = Boolean(
+    marketData.autotrading
+    && !marketData.paused
+    && !marketData.risk?.locked
+    && marketData.strategies?.MOTOR?.stage === 'ENSAYO_DEMO'
+    && marketData.strategies?.MOTOR?.can_send
   );
 
-  if (!isLocalPanel && tab === 'bot') {
+  if (!isLocalPanel && authChecking) {
+    return (
+      <div className="auth-shell">
+        <div className="notice notice-info" style={{ marginBottom: 0 }}>
+          <Loader2 size={18} className="animate-spin" /> Verificando sesión…
+        </div>
+      </div>
+    );
+  }
+
+  if (!isLocalPanel && !cloudUser) {
+    return <AuthView onAuthenticated={(u) => setCloudUser(u)} />;
+  }
+
+  const tabs = !isLocalPanel && cloudUser && (
+    <div className="cloud-topbar">
+      <nav className="bot-tabs" style={{ marginBottom: 0 }} aria-label="Vistas">
+        <button className={tab === 'bot' ? 'active' : ''} onClick={() => chooseTab('bot')}>🤖 Bot</button>
+        <button className={tab === 'mercado' ? 'active' : ''} onClick={() => chooseTab('mercado')}>📈 Mercado</button>
+        {cloudUser.role === 'admin' && (
+          <button className={tab === 'usuarios' ? 'active' : ''} onClick={() => chooseTab('usuarios')}>
+            🛡️ Usuarios
+          </button>
+        )}
+      </nav>
+      <div className="bot-row">
+        <span className="chip" style={{ color: cloudUser.role === 'admin' ? '#38bdf8' : '#cbd5e1' }}>
+          {cloudUser.role === 'admin' && <Shield size={11} />}
+          {cloudUser.email}
+          {cloudUser.role === 'admin' ? ' · ADMIN' : ''}
+        </span>
+        <button className="btn-ghost" onClick={handleLogout} title="Cerrar sesión">
+          <LogOut size={13} /> Salir
+        </button>
+      </div>
+    </div>
+  );
+
+  if (!isLocalPanel && cloudUser && tab === 'usuarios' && cloudUser.role === 'admin') {
     return (
       <div className="terminal-shell">
         {tabs}
-        <BotCloudView onMessage={(msg) => showToast(msg)} />
+        <AdminUsersView
+          onMessage={(msg) => showToast(msg)}
+          onUnauthorized={() => setCloudUser(null)}
+        />
+        {toastMessage && <div className="toast bot-toast">{toastMessage}</div>}
+      </div>
+    );
+  }
+
+  if (!isLocalPanel && cloudUser && tab === 'bot') {
+    return (
+      <div className="terminal-shell">
+        {tabs}
+        <BotCloudView
+          user={cloudUser}
+          onMessage={(msg) => showToast(msg)}
+          onUnauthorized={() => setCloudUser(null)}
+        />
         {toastMessage && <div className="toast bot-toast">{toastMessage}</div>}
       </div>
     );
@@ -507,6 +589,7 @@ export const App: React.FC = () => {
             onSelectSymbol={setSelectedSymbol}
             onOrderExecuted={(msg) => showToast(msg)}
             readOnly={readOnly}
+            demoAutoActive={demoAutoActive}
           />
           </div>
 

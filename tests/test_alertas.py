@@ -230,6 +230,33 @@ def test_signal_alerts_only_on_transition_to_activada():
     assert main.signal_alerts([sig], last) == []   # sigue activada: no se repite
 
 
+def test_signal_alerts_silent_when_auto_operating_and_strict_in_manual_mode():
+    demo_acc = {"known": True, "demo": True, "algo_trading": True}
+    assert main.is_motor_auto_operating(True, False, False, "ENSAYO_DEMO", demo_acc, False)
+    assert not main.is_motor_auto_operating(True, True, False, "ENSAYO_DEMO", demo_acc, False)
+
+    # 1. Cuando el bot ya opera solo, no envía señales previas por Telegram (solo avisará al abrir la orden real)
+    last_auto = {}
+    clean = {"symbol": "EURUSD", "direction": "BUY", "state": "ACTIVADA", "entry_price": 1.1, "sl": 1.09,
+             "tp1": 1.105, "tp": 1.12, "bot_approved": True, "lot_exceeds_risk": False,
+             "origin_bar_close": 1000.0, "environment": {"allowed": True}}
+    assert main.signal_alerts([clean], last_auto, auto_operating=True) == []
+
+    # 2. En modo manual, descarta señales fuera de horario / con noticia / lote inválido, y no repite misma vela M15
+    last_manual = {}
+    outside_hours = {**clean, "environment": {"allowed": False}}
+    assert main.signal_alerts([outside_hours], last_manual, auto_operating=False) == []
+
+    last_manual.clear()
+    out = main.signal_alerts([clean], last_manual, auto_operating=False)
+    assert len(out) == 1
+    # Si oscila a EN_ZONA y vuelve a ACTIVADA en la misma vela de origen (1000.0), no vuelve a molestar
+    main.signal_alerts([{**clean, "state": "EN_ZONA"}], last_manual, auto_operating=False)
+    assert main.signal_alerts([clean], last_manual, auto_operating=False) == []
+    # En una vela M15 nueva (1900.0) sí avisa
+    assert len(main.signal_alerts([{**clean, "origin_bar_close": 1900.0}], last_manual, auto_operating=False)) == 1
+
+
 def test_pause_blocks_auto_trading_gate():
     ok_account = {"known": True, "algo_trading": True, "demo": True}
     assert main.auto_trade_gates_ok(ok_account, False, paused=False)

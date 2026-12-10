@@ -1,10 +1,9 @@
-// /api/command — pausar o reanudar el bot desde la web (decisión del 10-dic-2026: ver y pausar, nunca operar).
+// /api/command — pausar o reanudar el bot desde la web (exclusivo para el administrador).
 //
-// POST (VIEW_TOKEN)      {"action": "pausar" | "reanudar"} deja la orden pendiente en Vercel Blob.
-// GET  (MT5_SYNC_TOKEN)  el motor la consulta cada minuto; DELETE (MT5_SYNC_TOKEN) la da por aplicada.
-// Va en Blob y no en Neon: consultarla cada minuto mantendría despierta la base (plan gratis).
+// POST (admin)           {"action": "pausar" | "reanudar"} deja la orden pendiente en Vercel Blob.
+// GET  (MT5_SYNC_TOKEN)  el motor la consulta cada minuto (en Blob, sin despertar Neon); DELETE la da por aplicada.
 import { del, get, put } from '@vercel/blob';
-import { ALLOWED_COMMANDS, COMMAND_PATH, isMotor, isViewer, readJson } from './_lib.js';
+import { ALLOWED_COMMANDS, COMMAND_PATH, isMotor, readJson, resolveUser } from './_lib.js';
 
 async function pending() {
   try {
@@ -21,7 +20,11 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'POST') {
-    if (!isViewer(req)) return res.status(401).json({ detail: 'Clave incorrecta' });
+    const user = await resolveUser(req);
+    if (!user) return res.status(401).json({ detail: 'Inicia sesión para continuar' });
+    if (user.role !== 'admin') {
+      return res.status(403).json({ detail: 'Solo el administrador puede pausar o reanudar el bot' });
+    }
     let action;
     try {
       action = String(readJson(req).action || '');
@@ -44,8 +47,9 @@ export default async function handler(req, res) {
       const command = await pending();
       return command ? res.status(200).json(command) : res.status(204).end();
     }
-    if (isViewer(req)) return res.status(200).json({ pending: await pending() });
-    return res.status(401).json({ detail: 'Clave incorrecta' });
+    const user = await resolveUser(req);
+    if (!user) return res.status(401).json({ detail: 'Inicia sesión para continuar' });
+    return res.status(200).json({ pending: user.role === 'admin' ? await pending() : null });
   }
 
   if (req.method === 'DELETE') {

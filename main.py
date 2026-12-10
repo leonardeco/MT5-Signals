@@ -30,7 +30,7 @@ from journal import journal_stats
 import backtest
 import forward
 from risk_guardian import DailyKillSwitch
-from news_filter import MarketEnvironmentFilter, desk_verdict
+from news_filter import COLOMBIA_TZ, MarketEnvironmentFilter, desk_verdict
 import view_relay
 import bot_runtime
 import alertas
@@ -188,12 +188,49 @@ def closed_r_since(hours: float) -> dict:
         return {"n": 0, "r": 0.0}
 
 
-def signal_alerts(signals: list[dict], last_state: dict[str, str]) -> list[tuple[str, str]]:
-    """Avisos (texto, clave) para las señales que ACABAN de pasar a ACTIVADA. Actualiza `last_state`."""
+def is_motor_auto_operating(autotrading: bool, paused: bool, risk_locked: bool, stage: str,
+                            account: dict, allow_real: bool) -> bool:
+    """¿Está el motor intradía operando solo ahora mismo?
+    Cuando opera solo, Telegram recibe únicamente las órdenes reales ejecutadas (entradas/salidas/emergencias),
+    no avisos previos de señal por avisar."""
+    return (
+        bool(autotrading)
+        and not paused
+        and not risk_locked
+        and estrategias.can_send(stage, account, allow_real)[0]
+        and auto_trade_account_ok(account, allow_real)
+    )
+
+
+def signal_is_actionable(sig: dict) -> bool:
+    """Señal puntual y realmente operable: gatillo confirmado, en horario, sin noticia, con riesgo y score válidos."""
+    if sig.get("state") != "ACTIVADA" or sig.get("direction") not in ("BUY", "SELL"):
+        return False
+    if sig.get("lot_exceeds_risk", False) or not sig.get("bot_approved", True):
+        return False
+    env = sig.get("environment")
+    return True if env is None else bool(env.get("allowed"))
+
+
+def signal_alerts(signals: list[dict], last_state: dict, *, auto_operating: bool = False) -> list[tuple[str, str]]:
+    """Avisos puntuales de señal ACTIVADA SOLO cuando el bot NO está operando solo.
+
+    - Si `auto_operating=True`, el motor ya ejecuta por su cuenta y avisa al abrir la orden real (`open_plan`): no se
+      duplica ni se llena Telegram de señales informativas.
+    - Si `auto_operating=False` (modo manual), solo avisa señales realmente operables (en horario, sin noticias ni
+      bloqueos) y como máximo una vez por vela M15 de origen.
+    """
     out = []
     for sig in signals:
         sym, state = sig.get("symbol"), sig.get("state")
-        if state == "ACTIVADA" and last_state.get(sym) != "ACTIVADA":
+        if not sym:
+            continue
+        prev_state = last_state.get(sym)
+        origin = sig.get("origin_bar_close")
+        bar_key = f"{sym}:bar"
+        bar_id = (sig.get("direction"), origin) if origin is not None else None
+        fresh_activation = (last_state.get(bar_key) != bar_id) if bar_id is not None else (prev_state != "ACTIVADA")
+        if not auto_operating and signal_is_actionable(sig) and fresh_activation:
             edge = "con ventaja validada: el auto-trading puede operarla" if sig.get("auto_eligible") else \
                 "SIN ventaja demostrada: solo lectura"
             out.append((
@@ -201,8 +238,9 @@ def signal_alerts(signals: list[dict], last_state: dict[str, str]) -> list[tuple
                 f"TP1 {sig.get('tp1')} · TP2 {sig.get('tp')}\n{edge}",
                 f"senal_{sym}_{sig.get('direction')}",
             ))
-        if sym:
-            last_state[sym] = state or ""
+            if bar_id is not None:
+                last_state[bar_key] = bar_id
+        last_state[sym] = state or ""
     return out
 
 
@@ -212,9 +250,12 @@ def periodic_checks(now: float) -> None:
     check_degradation()
     sample_equity(now)
     ok, msg = env_filter.calendar_status()
-    if _calendar_ok is not None and ok != _calendar_ok:
-        notifier.notify("🗞️ Calendario de noticias recuperado: vuelven a permitirse entradas." if ok else
-                        f"🗞️ Sin calendario de noticias reciente: se bloquean las entradas. {msg}", key="calendario")
+    now_col = datetime.now(COLOMBIA_TZ)
+    in_session = env_filter.session_start_hour <= now_col.hour < env_filter.session_end_hour and now_col.weekday() < 5
+    # Sin avisos por avisar: solo alertar si el calendario caduca en pleno horario operativo (nunca «recuperado» ni de noche)
+    if _calendar_ok is not None and not ok and _calendar_ok and in_session:
+        notifier.notify(f"🗞️ Sin calendario de noticias reciente en horario operativo: entradas bloqueadas. {msg}",
+                        key="calendario")
     _calendar_ok = ok
 
     if now - _last_rules_check >= RULES_CHECK_SECONDS:
@@ -938,6 +979,10 @@ async def market_scanner_loop():
                 }
                 positions_data = list(simulated_positions)
 
+            motor_auto_now = is_motor_auto_operating(
+                auto_trading_enabled, bot_paused, bool(risk_status.get("locked")),
+                stage_of(estrategias.MOTOR), account_state, ALLOW_REAL,
+            )
             latest_market = {
                 "type": "MARKET_UPDATE",
                 "mt5_connected": live_mode,
@@ -949,13 +994,13 @@ async def market_scanner_loop():
                 "bot_mode": bot_copilot.mode,
                 "signals": sorted(signals, key=lambda x: x["score"], reverse=True),
                 "positions": positions_data,
-                "verdict": desk_verdict(signals),
+                "verdict": desk_verdict(signals, auto_demo=bool(motor_auto_now and account_state.get("demo"))),
                 "account_check": account_state,
                 "paused": bot_paused,
                 "strategies": strategies_snapshot(),
             }
             await clients.broadcast(latest_market)
-            for text, key in signal_alerts(signals, _last_signal_state):
+            for text, key in signal_alerts(signals, _last_signal_state, auto_operating=motor_auto_now):
                 notifier.notify(text, key=key)
             cloud_tick(time.time())
             if time.time() - _last_periodic_check >= PERIODIC_CHECK_SECONDS:
@@ -1033,8 +1078,8 @@ async def lifespan(app: FastAPI):
 
     scanner_task = asyncio.create_task(market_scanner_loop())
     start_command_poller()
-    notifier.notify("🟢 Motor en marcha" + (" · ⏸️ en pausa" if bot_paused else "")
-                    + f" · auto-trading {'encendido' if auto_trading_enabled else 'apagado'}.", key="motor_arranque")
+    # Solo al log local: no llenar Telegram con avisos de arranque rutinarios cada vez que inicia el PC o recarga
+    print(f"[Motor] En marcha · pausa={bot_paused} · auto-trading={auto_trading_enabled}")
     yield
     scanner_task.cancel()
     if _command_poller is not None:

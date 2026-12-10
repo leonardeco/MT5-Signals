@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Bell, Bot, FlaskConical, Layers, Loader2, LineChart, Pause, Play, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
-import { getViewToken, setViewToken } from '../api';
+import { Activity, Bell, Bot, Clock, FlaskConical, Layers, Loader2, LineChart, Pause, Play, Radar, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
+import { getViewToken } from '../api';
+import type { CloudUser } from '../api';
 
 // Vista «Bot» de la app publicada (fase 8): lee la copia en la nube (Neon vía /api/bot), así que funciona aunque
-// el PC esté apagado, mostrando lo último que el motor sincronizó. Desde aquí solo se puede pausar o reanudar.
+// el PC esté apagado, mostrando lo último que el motor sincronizó. Solo el administrador puede pausar o reanudar.
 
 interface CloudPosition { symbol: string; type: string; volume: number; price_open: number; price_current?: number;
   sl: number; tp: number; profit: number; is_breakeven?: boolean }
+interface CloudSignalSummary { symbol: string; direction: string; state?: string; score?: number }
 interface CloudStrategy { name: string; stage: string; can_send: boolean; send_reason: string;
   live?: { n: number; avg_r: number | null }; expected_r?: number;
   symbols?: Record<string, { estado: string; periodo?: string | null; sesiones_para_rebalanceo?: number | null }> }
@@ -17,6 +19,7 @@ interface CloudStatus {
   risk: { daily_pnl_pct?: number; max_daily_loss_pct?: number; locked?: boolean };
   cuenta: { login?: number; demo?: boolean; hedging?: boolean; algo_trading?: boolean };
   positions: CloudPosition[];
+  signals?: CloudSignalSummary[];
   strategies: Record<string, CloudStrategy>;
 }
 interface CloudTrade { ticket: number; symbol: string; direction: string; strategy: string; leg?: string;
@@ -137,32 +140,57 @@ const Card: React.FC<{ title: string; icon: React.ReactNode; children: React.Rea
   </section>
 );
 
-export const BotCloudView: React.FC<{ onMessage: (msg: string) => void }> = ({ onMessage }) => {
-  const [token, setToken] = useState(getViewToken());
-  const [draft, setDraft] = useState('');
+function colombiaSessionOpen(now = new Date()): boolean {
+  // Colombia es UTC-5 todo el año (sin horario de verano): L-V de 02:00 a 16:00
+  const utcMs = now.getTime() + now.getTimezoneOffset() * 60_000;
+  const col = new Date(utcMs - 5 * 3600_000);
+  const day = col.getDay();
+  const hour = col.getHours();
+  return day >= 1 && day <= 5 && hour >= 2 && hour < 16;
+}
+
+const SIGNAL_STATE_COLOR: Record<string, string> = {
+  ACTIVADA: '#10b981',
+  EN_ZONA: '#f59e0b',
+  PREPARANDO: '#38bdf8',
+  DESCARTADA: '#a855f7',
+  INVALIDADA: '#ef4444',
+  EXPIRADA: '#64748b',
+  SIN_SETUP: '#64748b',
+};
+
+export const BotCloudView: React.FC<{
+  user: CloudUser;
+  onMessage: (msg: string) => void;
+  onUnauthorized: () => void;
+}> = ({ user, onMessage, onUnauthorized }) => {
+  const isAdmin = user.role === 'admin';
   const [data, setData] = useState<BotResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!token) return;
+    const token = getViewToken();
+    if (!token) {
+      onUnauthorized();
+      return;
+    }
     setLoading(true);
     try {
       const headers = { Authorization: `Bearer ${token}` };
-      const [botRes, cmdRes] = await Promise.all([
+      const requests: [Promise<Response>, Promise<Response | null>] = [
         fetch('/api/bot', { cache: 'no-store', headers }),
-        fetch('/api/command', { cache: 'no-store', headers }),
-      ]);
+        isAdmin ? fetch('/api/command', { cache: 'no-store', headers }) : Promise.resolve(null),
+      ];
+      const [botRes, cmdRes] = await Promise.all(requests);
       if (botRes.status === 401) {
-        setViewToken('');
-        setToken('');
-        setError('Clave incorrecta');
+        onUnauthorized();
         return;
       }
       if (!botRes.ok) throw new Error(`HTTP ${botRes.status}`);
       setData(await botRes.json());
-      const cmd = cmdRes.ok ? await cmdRes.json() : null;
+      const cmd = cmdRes && cmdRes.ok ? await cmdRes.json() : null;
       setPending(cmd?.pending?.action ?? null);
       setError(null);
     } catch (err: any) {
@@ -170,22 +198,22 @@ export const BotCloudView: React.FC<{ onMessage: (msg: string) => void }> = ({ o
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [isAdmin, onUnauthorized]);
 
   useEffect(() => {
-    if (!token) return;
     const first = setTimeout(load, 0);
     const id = setInterval(load, 30_000);
     return () => { clearTimeout(first); clearInterval(id); };
-  }, [token, load]);
+  }, [load]);
 
   const sendCommand = async (action: 'pausar' | 'reanudar') => {
+    if (!isAdmin) return;
     const verb = action === 'pausar' ? 'pausar las entradas nuevas' : 'quitar la pausa';
     if (!window.confirm(`¿${verb[0].toUpperCase()}${verb.slice(1)}? Las posiciones abiertas no se tocan.`)) return;
     try {
       const res = await fetch('/api/command', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${getViewToken()}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
       });
       const body = await res.json().catch(() => ({}));
@@ -197,24 +225,11 @@ export const BotCloudView: React.FC<{ onMessage: (msg: string) => void }> = ({ o
     }
   };
 
-  if (!token) {
-    return (
-      <form className="notice notice-info" onSubmit={(e) => { e.preventDefault(); setViewToken(draft); setToken(draft.trim()); }}>
-        <Bot size={18} color="#38bdf8" style={{ flexShrink: 0 }} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <strong>Escribe la clave del celular.</strong>
-          <div>Está en el panel local de tu PC (engranaje). Con ella ves el bot y puedes pausarlo; no se opera desde aquí.</div>
-          {error && <div style={{ color: '#fca5a5', marginTop: 4 }}>{error}</div>}
-          <input className="bot-input" value={draft} onChange={(e) => setDraft(e.target.value)} autoComplete="off" spellCheck={false} />
-        </div>
-        <div className="notice-actions"><button className="btn-ghost" type="submit">Entrar</button></div>
-      </form>
-    );
-  }
-
   const st = data?.status;
   const sync = ago(st?.ts ?? data?.synced_at);
   const online = sync.minutes < ONLINE_MINUTES;
+  const sessionNow = colombiaSessionOpen();
+  const demoOperating = Boolean(st?.autotrading && !st?.paused && !st?.risk?.locked && st?.mt5_connected);
 
   return (
     <div className="bot-view">
@@ -222,61 +237,118 @@ export const BotCloudView: React.FC<{ onMessage: (msg: string) => void }> = ({ o
       {!data && <div className="notice notice-info"><Loader2 size={16} className="animate-spin" /> Cargando el bot…</div>}
 
       {st && (
-        <Card title="Estado" icon={<Activity size={17} color="#38bdf8" />}>
-          <div className="bot-row">
-            <span className="chip" style={{ color: online ? '#10b981' : '#f59e0b', borderColor: online ? '#10b981' : '#f59e0b' }}>
-              {online ? '● PC en línea' : '○ PC sin conexión'}
-            </span>
-            <span className="bot-muted">última sincronización {sync.text}</span>
+        <Card title="Estado Operativo Demo" icon={<Activity size={17} color="#38bdf8" />}>
+          <div className="bot-row" style={{ justifyContent: 'space-between' }}>
+            <div className="bot-row">
+              <span className="chip" style={{ color: online ? '#10b981' : '#f59e0b', borderColor: online ? '#10b981' : '#f59e0b' }}>
+                {online ? '● Motor en línea' : '○ Motor sin conexión'}
+              </span>
+              <span
+                className="chip"
+                style={{
+                  color: demoOperating ? '#10b981' : '#f59e0b',
+                  borderColor: demoOperating ? 'rgba(16,185,129,0.45)' : 'rgba(245,158,11,0.45)',
+                }}
+              >
+                {demoOperating ? '🤖 Operando Solo en Demo' : st.paused ? '⏸ En pausa' : '⏸ Espera'}
+              </span>
+            </div>
+            <span className="bot-muted">sincronizado {sync.text}</span>
           </div>
           <div className="bot-kpis">
-            <div><span>Balance</span><b>{money(st.account.balance)}</b></div>
+            <div><span>Balance Demo</span><b>{money(st.account.balance)}</b></div>
             <div><span>Equidad</span><b>{money(st.account.equity)}</b></div>
             <div><span>Día</span><b style={{ color: rColor(st.risk.daily_pnl_pct) }}>{(st.risk.daily_pnl_pct ?? 0).toFixed(2)} %</b></div>
             <div><span>Abiertas</span><b>{st.positions.length}</b></div>
           </div>
           <div className="bot-row bot-chips">
-            <span className="chip">{st.autotrading ? '🤖 Auto-trading encendido' : '⏸ Auto-trading apagado'}</span>
-            {st.paused && <span className="chip" style={{ color: '#f59e0b' }}>⏸ En pausa</span>}
-            {st.risk.locked && <span className="chip" style={{ color: '#ef4444' }}>🚨 Kill switch</span>}
+            <span className="chip" style={{ color: sessionNow ? '#10b981' : '#94a3b8', borderColor: sessionNow ? 'rgba(16,185,129,0.4)' : undefined }}>
+              <Clock size={11} /> {sessionNow ? 'Sesión abierta (02:00–16:00 COL)' : 'Fuera de horario intradía (L–V 02:00–16:00 COL)'}
+            </span>
+            {st.risk.locked && <span className="chip" style={{ color: '#ef4444' }}>🚨 Kill switch (-3 %)</span>}
             <span className="chip">{st.mt5_connected ? 'MT5 conectado' : 'MT5 desconectado'}</span>
-            <span className="chip"><ShieldCheck size={12} /> Guardián {st.guardian ? 'activo' : 'inactivo'}</span>
+            <span className="chip"><ShieldCheck size={12} /> EA Guardián {st.guardian ? 'activo' : 'inactivo'}</span>
             <span className="chip">Cuenta {st.cuenta.login} · {st.cuenta.demo ? 'DEMO' : 'REAL'}</span>
           </div>
-          {st.verdict && <div className="bot-muted" style={{ marginTop: 6 }}>🧭 {st.verdict}</div>}
-          <div className="bot-row" style={{ marginTop: 10 }}>
-            {st.paused || pending === 'pausar' ? (
-              <button className="btn-ghost bot-big" onClick={() => sendCommand('reanudar')} disabled={pending === 'reanudar'}>
-                <Play size={15} /> {pending === 'reanudar' ? 'Reanudar enviado…' : 'Quitar la pausa'}
-              </button>
+          {st.verdict && <div className="bot-muted" style={{ marginTop: 4 }}>🧭 {st.verdict}</div>}
+          <div className="bot-row" style={{ marginTop: 8 }}>
+            {isAdmin ? (
+              st.paused || pending === 'pausar' ? (
+                <button className="btn-ghost bot-big" onClick={() => sendCommand('reanudar')} disabled={pending === 'reanudar'}>
+                  <Play size={15} /> {pending === 'reanudar' ? 'Reanudar enviado…' : 'Quitar la pausa'}
+                </button>
+              ) : (
+                <button className="btn-ghost bot-big" onClick={() => sendCommand('pausar')} disabled={pending === 'pausar'}>
+                  <Pause size={15} /> {pending === 'pausar' ? 'Pausa enviada…' : 'Pausar entradas nuevas'}
+                </button>
+              )
             ) : (
-              <button className="btn-ghost bot-big" onClick={() => sendCommand('pausar')} disabled={pending === 'pausar'}>
-                <Pause size={15} /> {pending === 'pausar' ? 'Pausa enviada…' : 'Pausar entradas nuevas'}
-              </button>
+              <span className="bot-muted" style={{ flex: 1 }}>
+                👁️ Vista en vivo de la cuenta Demo (el bot opera automáticamente en horario de mercado).
+              </span>
             )}
             <button className="btn-ghost" onClick={load} disabled={loading} aria-label="Actualizar">
               <RefreshCw size={14} className={loading ? 'animate-spin' : undefined} />
             </button>
           </div>
-          {pending && <div className="bot-muted">Orden pendiente: {pending}. El PC la aplica en menos de un minuto si está encendido.</div>}
+          {isAdmin && pending && <div className="bot-muted">Orden pendiente: {pending}. El PC la aplica en menos de un minuto si está encendido.</div>}
         </Card>
       )}
 
       {data && <EquityCard points={data.equity ?? []} />}
 
+      {st && st.signals && st.signals.length > 0 && (
+        <Card title="Radar de Mercado en Vivo (5 Activos)" icon={<Radar size={17} color="#38bdf8" />}>
+          <div className="bot-muted">
+            El Motor Intradía (M15/M5) escanea cada 1,5 s y ejecuta automáticamente cuando el estado pasa a <b>ACTIVADA</b> dentro del horario L–V 02:00 a 16:00 COL.
+          </div>
+          <div>
+            {st.signals.map((sig) => {
+              const stLabel = sig.state || 'SIN_SETUP';
+              const stColor = SIGNAL_STATE_COLOR[stLabel] || '#64748b';
+              const dirColor = sig.direction === 'BUY' ? '#10b981' : sig.direction === 'SELL' ? '#ef4444' : '#94a3b8';
+              return (
+                <div key={sig.symbol} className="bot-item bot-row" style={{ justifyContent: 'space-between' }}>
+                  <div className="bot-row">
+                    <b className="num-mono">{sig.symbol}</b>
+                    <span className="chip" style={{ color: dirColor, borderColor: `${dirColor}55` }}>
+                      {sig.direction}
+                    </span>
+                  </div>
+                  <div className="bot-row">
+                    <span className="chip" style={{ color: stColor, borderColor: `${stColor}55` }}>
+                      {stLabel.replace('_', ' ')}
+                    </span>
+                    <span className="num-mono bot-muted" style={{ minWidth: 44, textAlign: 'right' }}>
+                      {sig.score ?? 0}/100
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
       {st && Object.keys(st.strategies).length > 0 && (
-        <Card title="Estrategias" icon={<Layers size={17} color="#38bdf8" />}>
+        <Card title="Estrategias Operando en Demo" icon={<Layers size={17} color="#38bdf8" />}>
           {Object.entries(st.strategies).map(([key, s]) => {
             const stage = STAGE[s.stage] ?? { label: s.stage, color: '#94a3b8' };
             const stats = data?.stats?.[key];
+            const scheduleNote = key === 'MOTOR'
+              ? 'Horario: L–V 02:00 a 16:00 COL · Riesgo 1 % · Parcial TP1 + BE + salida 8 h'
+              : 'Horario: Rebalanceo cada 21 sesiones D1 (01:00–22:00 servidor) · Riesgo 1 % · Stop 3R';
             return (
               <div key={key} className="bot-item">
                 <div className="bot-row" style={{ justifyContent: 'space-between' }}>
                   <strong>{s.name}</strong>
-                  <span className="chip" style={{ color: stage.color, borderColor: stage.color }}>{stage.label}</span>
+                  <span className="chip" style={{ color: s.can_send ? '#10b981' : stage.color, borderColor: s.can_send ? '#10b981' : stage.color }}>
+                    {s.can_send ? `● ${stage.label} · Activa` : stage.label}
+                  </span>
                 </div>
+                <div className="bot-muted" style={{ marginTop: 2 }}>{scheduleNote}</div>
                 <div className="bot-muted">
-                  {s.can_send ? 'Puede operar' : `No opera: ${s.send_reason}`} · cerradas {stats?.n ?? 0} ·
+                  {s.can_send ? 'Operativa en Demo' : `No opera: ${s.send_reason}`} · cerradas {stats?.n ?? 0} ·
                   media <b style={{ color: rColor(stats?.avg_r) }}>{fmtR(stats?.avg_r)}</b> (esperado {fmtR(s.expected_r)})
                   {stats?.win_rate != null && <> · aciertos {stats.win_rate.toFixed(0)} %</>}
                 </div>

@@ -1,13 +1,14 @@
 import { get, put } from '@vercel/blob';
-import { isMotor, isViewer } from './_lib.js';
+import { isMotor, resolveUser } from './_lib.js';
 
 const PATH = 'mt5-market.json';
 const MAX_BYTES = 500_000;
 
 export default async function handler(req, res) {
   if (req.method === 'GET') {
-    if (!isViewer(req)) {
-      res.status(401).json({ detail: 'Clave incorrecta' });
+    const user = await resolveUser(req);
+    if (!user) {
+      res.status(401).json({ detail: 'Inicia sesión para continuar' });
       return;
     }
     try {

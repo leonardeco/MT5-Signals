@@ -75,6 +75,7 @@ interface SignalsPanelProps {
   onSelectSymbol: (symbol: string) => void;
   onOrderExecuted: (msg: string) => void;
   readOnly?: boolean;
+  demoAutoActive?: boolean;
 }
 
 export const SignalsPanel: React.FC<SignalsPanelProps> = ({
@@ -82,7 +83,8 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
   selectedSymbol,
   onSelectSymbol,
   onOrderExecuted,
-  readOnly = false
+  readOnly = false,
+  demoAutoActive = false,
 }) => {
   const [executing, setExecuting] = useState<string | null>(null);
   const liveSignals = signals.some((s) => s.data_source === 'MT5');
@@ -151,18 +153,32 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
       )}
 
       {liveSignals && !anyEdge && (
-        <div className="signal-warn" style={{
-          display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '12px', padding: '10px 12px',
-          borderRadius: '8px', fontSize: '0.74rem', lineHeight: 1.45, color: '#fcd34d',
-          background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)',
-        }}>
-          <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '1px' }} />
-          <span style={{ minWidth: 0 }}>
-            <strong>Ningún par tiene ventaja estadística demostrada.</strong> El backtest no muestra ganancia robusta
-            ({EDGE_RULE}), y un score más alto no predijo mejores resultados. Usa las señales como lectura de
-            contexto; el auto-trading permanece bloqueado.
-          </span>
-        </div>
+        demoAutoActive ? (
+          <div className="signal-warn" style={{
+            display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '12px', padding: '10px 12px',
+            borderRadius: '8px', fontSize: '0.74rem', lineHeight: 1.45, color: '#a7f3d0',
+            background: 'rgba(16, 185, 129, 0.10)', border: '1px solid rgba(16, 185, 129, 0.35)',
+          }}>
+            <CheckCircle size={15} style={{ flexShrink: 0, marginTop: '1px', color: '#10b981' }} />
+            <span style={{ minWidth: 0 }}>
+              <strong>Ensayo Demo Activo (Operando Solo).</strong> El motor ejecuta automáticamente las entradas{' '}
+              <b>ACTIVADAS</b> en horario de mercado (L–V 02:00 a 16:00 COL) con riesgo del 1 %, parcial TP1, breakeven
+              y salida a las 8 h para validar la Prueba a Futuro.
+            </span>
+          </div>
+        ) : (
+          <div className="signal-warn" style={{
+            display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '12px', padding: '10px 12px',
+            borderRadius: '8px', fontSize: '0.74rem', lineHeight: 1.45, color: '#fcd34d',
+            background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)',
+          }}>
+            <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '1px' }} />
+            <span style={{ minWidth: 0 }}>
+              <strong>Ningún par tiene ventaja estadística demostrada para cuenta real.</strong> El backtest aún no supera
+              la puerta ({EDGE_RULE}). En cuenta Demo puedes activarlo en etapa <b>Ensayo demo</b>.
+            </span>
+          </div>
+        )
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -403,9 +419,15 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                       </div>
                     )}
                     {sig.auto_eligible === false && (
-                      <div style={{ color: '#f59e0b', marginTop: '2px' }}>
-                        Auto-trading bloqueado en este par: no cumple {EDGE_RULE}
-                      </div>
+                      demoAutoActive ? (
+                        <div style={{ color: '#34d399', marginTop: '2px' }}>
+                          🤖 Operable automáticamente en Ensayo Demo (cuenta real exige {EDGE_RULE})
+                        </div>
+                      ) : (
+                        <div style={{ color: '#f59e0b', marginTop: '2px' }}>
+                          Puerta de dinero real pendiente: exige {EDGE_RULE}
+                        </div>
+                      )
                     )}
                   </div>
                 )}
@@ -448,8 +470,8 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                   )}
 
                   {!isNeutral && sig.executable && readOnly && sig.environment?.allowed && (
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                      Solo lectura: opera desde el panel local
+                    <span style={{ fontSize: '0.7rem', color: demoAutoActive ? '#34d399' : 'var(--text-muted)' }}>
+                      {demoAutoActive ? '🤖 Ejecución automática en Demo' : 'Solo lectura: opera desde el panel local'}
                     </span>
                   )}
 
