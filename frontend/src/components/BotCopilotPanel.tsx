@@ -41,7 +41,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
     <div className="glass-panel" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
       
       {/* Bot Copilot Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Bot size={20} color="#38bdf8" />
           <h2 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>

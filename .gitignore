@@ -23,3 +23,4 @@ frontend/.env.local
 research/cache/
 
 *.log
+.vercel

@@ -114,7 +114,7 @@ export const BacktestPanel: React.FC<{ onMessage: (msg: string) => void }> = ({ 
             <b style={{ color: rColor(totals.old) }}>{fmtR(totals.old)}</b> · total plan nuevo{' '}
             <b style={{ color: rColor(totals.neu) }}>{fmtR(totals.neu)}</b>.
           </div>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="scroll-x" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
               <thead>
                 <tr style={{ color: 'var(--text-muted)', textAlign: 'left', borderBottom: '1px solid var(--border-subtle)' }}>

@@ -72,7 +72,7 @@ export const JournalPanel: React.FC = () => {
       </div>
 
       {/* KPI Cards Row */}
-      <div style={{
+      <div className="stat-grid" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(3, 1fr)',
         gap: '12px',
@@ -157,7 +157,7 @@ export const JournalPanel: React.FC = () => {
           Aún no hay operaciones registradas en la base de datos.
         </div>
       ) : (
-        <div style={{ maxHeight: '220px', overflowY: 'auto' }}>
+        <div className="scroll-x" style={{ maxHeight: '220px', overflowY: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
             <thead>
               <tr style={{ color: 'var(--text-muted)', textAlign: 'left', borderBottom: '1px solid var(--border-subtle)' }}>

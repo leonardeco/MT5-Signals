@@ -97,7 +97,7 @@ export const PositionsPanel: React.FC<PositionsPanelProps> = ({
           No hay órdenes abiertas en el mercado actualmente.
         </div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
+        <div className="scroll-x" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
             <thead>
               <tr style={{ color: 'var(--text-muted)', textAlign: 'left', borderBottom: '1px solid var(--border-subtle)' }}>

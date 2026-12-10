@@ -43,11 +43,11 @@ export const Header: React.FC<HeaderProps> = ({
   const money = (n?: number) => (n ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
-    <header className="glass-panel" style={{ padding: '16px 24px', marginBottom: '20px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+    <header className="glass-panel app-header" style={{ padding: '16px 24px', marginBottom: '20px' }}>
+      <div className="app-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         
         {/* Branding & Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div className="app-brand" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div style={{
             display: 'flex',
             borderRadius: '12px',
@@ -73,7 +73,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {!wsConnected ? 'SIN MOTOR' : mt5Connected ? 'MT5 CONECTADO' : 'SIN TERMINAL'}
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+            <div className="app-status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
               <span className={wsConnected ? 'pulse-dot' : 'pulse-dot pulse-dot-red'} style={{ backgroundColor: wsConnected ? (mt5Connected ? '#10b981' : '#f59e0b') : '#ef4444' }} />
               <span style={{ color: wsConnected ? (mt5Connected ? '#10b981' : '#f59e0b') : '#ef4444', fontWeight: 600 }}>
                 {wsConnected
@@ -95,10 +95,10 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Telemetry Numbers & Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+        <div className="app-header-tools" style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
           
           {/* Account Metrics */}
-          <div style={{
+          <div className="account-metrics" style={{
             display: 'flex',
             alignItems: 'center',
             gap: '16px',
@@ -114,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            <div style={{ width: '1px', height: '24px', background: 'var(--border-subtle)' }} />
+            <div className="metric-sep" style={{ width: '1px', height: '24px', background: 'var(--border-subtle)' }} />
 
             <div>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Equidad</div>
@@ -123,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            <div style={{ width: '1px', height: '24px', background: 'var(--border-subtle)' }} />
+            <div className="metric-sep" style={{ width: '1px', height: '24px', background: 'var(--border-subtle)' }} />
 
             <div>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Flotante PnL</div>
@@ -136,7 +136,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            <div style={{ width: '1px', height: '24px', background: 'var(--border-subtle)' }} />
+            <div className="metric-sep" style={{ width: '1px', height: '24px', background: 'var(--border-subtle)' }} />
 
             <div>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Margen libre</div>
@@ -147,7 +147,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Kill Switch Risk Guardian */}
-          <div style={{
+          <div className="kill-pill" style={{
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
@@ -193,11 +193,13 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
+          <div className="app-actions">
           {/* Auto-Trading Master Switch */}
           <button
             onClick={() => onToggleAutoTrading(!autotrading)}
             disabled={switchDisabled}
             title={!canTrade ? 'Solo lectura: el auto-trading se maneja desde el panel local' : undefined}
+            className="app-trade-btn"
             style={{
               padding: '10px 18px',
               borderRadius: '10px',
@@ -243,12 +245,8 @@ export const Header: React.FC<HeaderProps> = ({
                   setApiBase(apiDraft);
                   window.location.reload();
                 }}
+                className="settings-pop"
                 style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: '46px',
-                  zIndex: 20,
-                  width: '320px',
                   padding: '12px',
                   borderRadius: '10px',
                   background: '#0f172a',
@@ -298,6 +296,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               </form>
             )}
+          </div>
           </div>
 
         </div>

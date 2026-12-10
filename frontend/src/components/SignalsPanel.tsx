@@ -82,23 +82,23 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
 
   return (
     <div className="glass-panel" style={{ padding: '18px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+      <div className="signals-head" style={{ marginBottom: '16px' }}>
         <h2 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span>📡 Radar de Señales Cuantitativas</span>
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-            (Escaneo cada 1.5s)
-          </span>
         </h2>
+        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, marginTop: '2px' }}>
+          Escaneo cada 1.5s
+        </div>
       </div>
 
       {liveSignals && !anyEdge && (
-        <div style={{
+        <div className="signal-warn" style={{
           display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '12px', padding: '10px 12px',
           borderRadius: '8px', fontSize: '0.74rem', lineHeight: 1.45, color: '#fcd34d',
           background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)',
         }}>
           <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '1px' }} />
-          <span>
+          <span style={{ minWidth: 0 }}>
             <strong>Ningún par tiene ventaja estadística demostrada.</strong> El backtest no muestra ganancia robusta
             ({EDGE_RULE}), y un score más alto no predijo mejores resultados. Usa las señales como lectura de
             contexto; el auto-trading permanece bloqueado.
@@ -143,7 +143,7 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                 }}
               >
                 {/* Header row: Symbol, Direction Badge, Score */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#ffffff' }}>
                       {sig.symbol}

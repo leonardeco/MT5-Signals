@@ -72,7 +72,7 @@ export const LightweightChart: React.FC<ChartProps> = ({
         secondsVisible: false,
       },
       width: chartContainerRef.current.clientWidth,
-      height: 480,
+      height: chartContainerRef.current.clientHeight || 480,
     });
 
     chartInstanceRef.current = chart;
@@ -111,6 +111,7 @@ export const LightweightChart: React.FC<ChartProps> = ({
       if (chartContainerRef.current && chartInstanceRef.current) {
         chartInstanceRef.current.applyOptions({
           width: chartContainerRef.current.clientWidth,
+          height: chartContainerRef.current.clientHeight,
         });
       }
     };
@@ -281,7 +282,7 @@ export const LightweightChart: React.FC<ChartProps> = ({
           </div>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="chart-tools" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-inset)', padding: '3px', borderRadius: '8px' }}>
             {['M1', 'M5', 'M15', 'H1', 'H4', 'D1'].map((tf) => (
               <button
@@ -354,7 +355,7 @@ export const LightweightChart: React.FC<ChartProps> = ({
             ⚠️ VELAS SIMULADAS — MT5 desconectado, no reflejan el mercado real
           </div>
         )}
-        <div ref={chartContainerRef} style={{ width: '100%', height: '480px' }} />
+        <div ref={chartContainerRef} className="chart-pane" />
       </div>
     </div>
   );

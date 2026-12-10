@@ -106,6 +106,7 @@ export const ForwardPanel: React.FC<{ onMessage: (msg: string) => void }> = ({ o
       {!r ? (
         <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Aún no hay cálculo. Con MT5 conectado, pulsa “Actualizar”.</div>
       ) : (
+        <div className="scroll-x">
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
           <thead>
             <tr style={{ color: 'var(--text-muted)', textAlign: 'left', borderBottom: '1px solid var(--border-subtle)' }}>
@@ -141,6 +142,7 @@ export const ForwardPanel: React.FC<{ onMessage: (msg: string) => void }> = ({ o
             })}
           </tbody>
         </table>
+        </div>
       )}
 
       {r && Object.keys(r['H-B_posiciones_en_sombra']).length > 0 && (

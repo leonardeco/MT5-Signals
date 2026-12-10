@@ -388,7 +388,7 @@ export const App: React.FC = () => {
 
       {/* Floating Status Toast */}
       {toastMessage && (
-        <div style={{
+        <div className="toast" style={{
           position: 'fixed',
           bottom: '24px',
           right: '24px',
@@ -414,7 +414,7 @@ export const App: React.FC = () => {
       <div className="terminal-grid">
         
         {/* Left Column: Chart, Open Positions, Journal */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="terminal-col-main" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           
           <LightweightChart
             symbol={selectedSymbol}
@@ -439,15 +439,18 @@ export const App: React.FC = () => {
         </div>
 
         {/* Right Column: Copilot Radar & Quantitative Signals */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="terminal-col-side" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           
+          <div className="copilot-card">
           <BotCopilotPanel
             selectedSignal={activeSignal}
             botMode={marketData.bot_mode}
             botLogs={marketData.bot_logs}
             onChangeMode={handleChangeBotMode}
           />
+          </div>
 
+          <div className="signals-card">
           <SignalsPanel
             signals={marketData.signals}
             selectedSymbol={selectedSymbol}
@@ -455,6 +458,7 @@ export const App: React.FC = () => {
             onOrderExecuted={(msg) => showToast(msg)}
             readOnly={readOnly}
           />
+          </div>
 
         </div>
 
