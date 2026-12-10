@@ -35,6 +35,7 @@ import view_relay
 import bot_runtime
 import alertas
 import guardian
+import cloud_sync
 import estrategias
 import hb_executor
 from execution import close_position, send_market_order
@@ -58,6 +59,9 @@ _common_files_dir = None  # <carpeta común de MT5>/Files: latido para el EA Gua
 
 # Fase 2: avisos y control por Telegram (alertas.py). Sin TELEGRAM_* en motor.env, los avisos solo van al log.
 notifier = alertas.notifier_from_env()
+# Fase 8: copia en la nube para el celular (Neon vía /api/sync). Sin sync_token.local, desactivada.
+cloud = cloud_sync.from_env()
+notifier.listener = cloud.record_event
 bot_paused = False            # /pausar: no abre posiciones nuevas; distinto del interruptor de auto-trading
 _command_poller = None
 _last_signal_state: dict[str, str] = {}
@@ -262,6 +266,23 @@ def run_weekly_forward(now_local: datetime) -> None:
         notifier.notify(f"⚠️ No se pudo calcular la prueba a futuro semanal: {e}", key="forward_semanal")
     finally:
         backtest_running = False
+
+
+def build_cloud_payload() -> dict:
+    """Se ejecuta en el hilo de la nube: lee la última foto (nunca llama a MT5) y la bitácora."""
+    with SessionLocal() as db:
+        rows = db.query(TradeRecord).order_by(TradeRecord.id.desc()).limit(cloud_sync.TRADES_SENT).all()
+        trades = [cloud_sync.trade_payload(t) for t in rows]
+    return {"status": cloud_sync.status_payload(latest_market, latest_market.get("strategies") or {}),
+            "trades": trades, "forward": forward.load_results()}
+
+
+def cloud_tick(now: float) -> None:
+    """Desde el escáner: envía el historial si toca, o mira si la web pidió pausar/reanudar."""
+    if cloud.sync_due(now):
+        cloud.run_in_background(cloud.send, build_cloud_payload)
+    elif cloud.poll_due(now):
+        cloud.run_in_background(cloud.poll_command, lambda action: set_paused(action == "pausar", "web"))
 
 
 def start_command_poller() -> None:
@@ -912,6 +933,7 @@ async def market_scanner_loop():
             await clients.broadcast(latest_market)
             for text, key in signal_alerts(signals, _last_signal_state):
                 notifier.notify(text, key=key)
+            cloud_tick(time.time())
             if time.time() - _last_periodic_check >= PERIODIC_CHECK_SECONDS:
                 _last_periodic_check = time.time()
                 periodic_checks(_last_periodic_check)
@@ -1588,5 +1610,6 @@ def get_status(request: Request):
         "account_check": account_state,
         "paused": bot_paused,
         "telegram": notifier.enabled,
+        "nube": {"activa": cloud.enabled, "ultimo_envio": cloud.last_sync or None, "error": cloud.last_error},
         "strategies": {s: v["stage"] for s, v in strategy_stages.items()},
     }

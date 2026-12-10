@@ -31,3 +31,6 @@ logs/
 
 # Copias diarias de quant_terminal.db (fase 6): contienen la bitácora, nunca a git
 copias/
+
+# Clave con la que el motor escribe en la nube (fase 8)
+sync_token.local

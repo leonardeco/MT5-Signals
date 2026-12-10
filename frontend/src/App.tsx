@@ -9,6 +9,7 @@ import { JournalPanel } from './components/JournalPanel';
 import { BacktestPanel } from './components/BacktestPanel';
 import { ForwardPanel } from './components/ForwardPanel';
 import { StrategiesPanel } from './components/StrategiesPanel';
+import { BotCloudView } from './components/BotCloudView';
 import { AlertTriangle, Info, RefreshCw, Eye, Lock } from 'lucide-react';
 import { apiFetch, checkEngine, fetchRemoteMarket, getApiBase, LOCAL_PANEL_URL, openSocket as openEngineSocket, setViewToken } from './api';
 import type { EngineStatus } from './api';
@@ -67,6 +68,18 @@ export const App: React.FC = () => {
   const engineOk = engine.state === 'ok' || remote;
   const readOnly = remote || (engine.state === 'ok' && !engine.canTrade);
   const isLocalPanel = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  // Web publicada: pestaña «Bot» (copia en la nube, sirve con el PC apagado) y «Mercado» (vista en vivo del PC)
+  const [tab, setTab] = useState<'bot' | 'mercado'>(() => {
+    try {
+      return (localStorage.getItem('mt5quant.tab') as 'bot' | 'mercado') || 'bot';
+    } catch {
+      return 'bot';
+    }
+  });
+  const chooseTab = (t: 'bot' | 'mercado') => {
+    setTab(t);
+    try { localStorage.setItem('mt5quant.tab', t); } catch { /* sin almacenamiento */ }
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -196,9 +209,27 @@ export const App: React.FC = () => {
     (s) => s.symbol === selectedSymbol
   );
 
+  const tabs = !isLocalPanel && (
+    <nav className="bot-tabs" aria-label="Vistas">
+      <button className={tab === 'bot' ? 'active' : ''} onClick={() => chooseTab('bot')}>🤖 Bot</button>
+      <button className={tab === 'mercado' ? 'active' : ''} onClick={() => chooseTab('mercado')}>📈 Mercado</button>
+    </nav>
+  );
+
+  if (!isLocalPanel && tab === 'bot') {
+    return (
+      <div className="terminal-shell">
+        {tabs}
+        <BotCloudView onMessage={(msg) => showToast(msg)} />
+        {toastMessage && <div className="toast bot-toast">{toastMessage}</div>}
+      </div>
+    );
+  }
+
   return (
     <div className="terminal-shell">
-      
+      {tabs}
+
       {/* Top Header */}
       <Header
         account={marketData.account}

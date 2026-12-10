@@ -97,6 +97,14 @@ class Notifier:
         self._lock = threading.Lock()
         self._queue: "queue.Queue[str]" = queue.Queue(maxsize=200)
         self._worker: Optional[threading.Thread] = None
+        self.listener: Optional[Callable[[str], None]] = None  # p. ej. el historial de la nube (cloud_sync)
+
+    def _tell_listener(self, text: str) -> None:
+        if self.listener:
+            try:
+                self.listener(text)
+            except Exception as e:  # noqa: BLE001 - un oyente roto no impide avisar
+                logger.error("El oyente de avisos falló: %s", e)
 
     @property
     def enabled(self) -> bool:
@@ -120,6 +128,7 @@ class Notifier:
         if not self._allowed(key):
             return False
         logger.warning("AVISO: %s", text)
+        self._tell_listener(text)
         if not self.enabled:
             return True
         self._ensure_worker()

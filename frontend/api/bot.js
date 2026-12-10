@@ -1,0 +1,49 @@
+// GET /api/bot — lo que ve el celular (VIEW_TOKEN): último estado sincronizado, historial y estadísticas.
+// Funciona aunque el PC esté apagado: muestra lo último que el motor envió y cuándo.
+import { db, ensureSchema, isViewer } from './_lib.js';
+
+function stats(rows) {
+  // Un plan = sus patas (group_id); su R es la suma de las patas
+  const plans = new Map();
+  for (const t of rows) {
+    if (t.status !== 'CLOSED' || t.r_multiple == null) continue;
+    const key = `${t.strategy || 'MOTOR'}:${t.group_id || t.ticket}`;
+    const p = plans.get(key) || { strategy: t.strategy || 'MOTOR', r: 0 };
+    p.r += Number(t.r_multiple);
+    plans.set(key, p);
+  }
+  const by = {};
+  for (const p of plans.values()) {
+    const s = (by[p.strategy] ||= { n: 0, total_r: 0, wins: 0 });
+    s.n += 1;
+    s.total_r += p.r;
+    if (p.r > 0) s.wins += 1;
+  }
+  for (const s of Object.values(by)) {
+    s.avg_r = s.n ? s.total_r / s.n : null;
+    s.win_rate = s.n ? (100 * s.wins) / s.n : null;
+  }
+  return by;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ detail: 'Método no permitido' });
+  if (!isViewer(req)) return res.status(401).json({ detail: 'Clave incorrecta' });
+
+  const sql = db();
+  await ensureSchema(sql);
+  const [status] = await sql`SELECT data, updated_at FROM bot_status WHERE id = 1`;
+  const trades = await sql`SELECT * FROM trades ORDER BY COALESCE(close_time, open_time) DESC NULLS LAST LIMIT 300`;
+  const events = await sql`SELECT ts, text FROM events ORDER BY ts DESC LIMIT 40`;
+  const [forward] = await sql`SELECT data FROM forward_reports ORDER BY generated DESC LIMIT 1`;
+
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).json({
+    status: status?.data ?? null,
+    synced_at: status?.updated_at ?? null,
+    trades: trades.slice(0, 60),
+    stats: stats(trades),
+    events,
+    forward: forward?.data ?? null,
+  });
+}
