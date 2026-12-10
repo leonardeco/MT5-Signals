@@ -298,7 +298,7 @@ def request_stage(strategy: str, target: str) -> tuple[bool, str]:
         expected_r=expected_r(strategy),
     )
     if ok:
-        set_stage(strategy, target, f"{why} · decisión del dueño")
+        set_stage(strategy, target, why if "dueño" in why else f"{why} · decisión del dueño")
     return ok, why
 
 
