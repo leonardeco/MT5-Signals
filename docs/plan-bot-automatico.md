@@ -245,6 +245,30 @@ No se planifica por fecha. Se activa cuando una estrategia completa ENSAYO_DEMO.
 
 ---
 
+### Fase 8 · App web en la nube para el celular
+
+**Estado (10-dic-2026): hecha y probada de punta a punta.**
+
+Decisiones del dueño:
+- base de datos Neon con el plan gratis, creada desde Vercel;
+- desde la web solo se puede ver y pausar;
+- se entra con la clave del celular.
+
+Cómo quedó:
+- `mt5-signals-db` (Neon, plan Free sin tarjeta) es una **copia** para mirar. La fuente de verdad sigue en el SQLite del PC.
+- Hay tres funciones de Vercel:
+  - `/api/sync`: el motor escribe, con su propia clave;
+  - `/api/bot`: el celular lee;
+  - `/api/command`: pausar o reanudar, a través de Blob para no despertar a Neon.
+- `cloud_sync.py` envía cuando algo cambia y cada 15 minutos. Así Neon duerme el resto del tiempo y no se pasa de las horas de cómputo gratis.
+- La app publicada tiene las pestañas **Bot** (funciona con el PC apagado) y **Mercado** (en vivo).
+- Verificado en vivo:
+  - el motor sincronizó y la nube devolvió cuenta, etapas, operaciones, avisos y prueba a futuro;
+  - sin clave, o con una falsa, responde 401;
+  - «comprar» se rechaza;
+  - la pausa se aplicó en 6 s y la reanudación en 61 s.
+- El README se reestructuró para describir el bot completo.
+
 ## Decisiones (aprobadas el 10-dic-2026)
 
 1. **Modo ensayo en demo: sí.** La [constitución 1](constitution.md) queda enmendada: en cuenta demo, una estrategia en ENSAYO_DEMO puede operar sola para medir la ejecución. En cuenta real nunca opera sin pasar la puerta. Se aplica desde la fase 4, en la demo 116947655.

@@ -48,6 +48,13 @@ Activas:
 
 | Integración | Para qué |
 |---|---|
+| **Neon Postgres** (`mt5-signals-db`, plan Free, vía Marketplace) | Copia en la nube del estado y el historial del bot para la pestaña **Bot**. Variables `DATABASE_URL`, etc., puestas por la integración |
+| **Vercel Blob** (`mt5-signals-view`, privado) | Foto en vivo cada 5 s (pestaña Mercado) y la orden pendiente de pausar o reanudar |
+| `MT5_SYNC_TOKEN` | Clave con la que solo el motor escribe en `/api/sync`. En el PC está en `sync_token.local`, fuera de git |
+| `VIEW_TOKEN` | Clave del celular: leer y pausar |
+
+| Integración | Para qué |
+|---|---|
 | Despliegue continuo desde GitHub | Cada push a `main` publica; cada PR tiene su preview |
 | Vercel Web Analytics | Visitas a la página publicada, sin cookies. No recibe datos de la cuenta |
 | Vercel Speed Insights | Core Web Vitals reales del panel |

@@ -85,6 +85,7 @@ stateDiagram-v2
 | `bot_runtime.py` | Latido, bloqueo de instancia única, parada ordenada y chequeo de la cuenta (demo/real, netting, Algo Trading) |
 | `guardian.py` · `mql5/GuardianSenales.mq5` | EA Guardián dentro de MT5 (breakeven TP2, kill switch propio, latido del motor) y su lógica espejo en Python |
 | `estrategias.py` · `hb_executor.py` | Etapas por estrategia (sombra, ensayo, real) y ejecutor diario de H-B con la rejilla congelada |
+| `cloud_sync.py` · `frontend/api/` | Copia en la nube: el motor envía a `/api/sync` (Neon), el celular lee `/api/bot` y pide pausar o reanudar en `/api/command` |
 | `alertas.py` | Avisos por Telegram (con cola y anti-spam), comandos de consulta y pausa, y resumen diario |
 | `vigilante.py` · `servicio_motor.ps1` | Motor desatendido: reinicio ante caída o cuelgue, y tarea de Windows al iniciar sesión |
 | `journal.py` | R, MAE/MFE y expectativa |
