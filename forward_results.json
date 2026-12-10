@@ -1,53 +1,181 @@
 {
-  "generado": "2026-10-15T08:10:40+00:00",
+  "generado": "2026-12-10T07:21:49+00:00",
   "congelado": "2026-10-15T08:10:38+00:00",
   "reglas_modificadas": [],
   "MOTOR": {
-    "n": 0,
+    "n": 34,
+    "avg_r": 0.282,
+    "total_r": 9.58,
+    "win_rate": 58.8,
+    "t_stat": 1.28,
+    "ic95_media": [
+      -0.133,
+      0.701
+    ],
+    "sharpe_op": 0.22,
+    "dsr": 0.898,
+    "sharpe_azar_max": 0.0,
+    "n_trials": 1,
+    "drawdown_r": {
+      "real": 6.11,
+      "p50": 4.46,
+      "p95": 7.25
+    },
+    "tramo_antiguo": {
+      "n": 19,
+      "avg_r": 0.31
+    },
+    "tramo_reciente": {
+      "n": 15,
+      "avg_r": 0.246
+    },
+    "bloques": [
+      {
+        "n": 6,
+        "avg_r": -0.127
+      },
+      {
+        "n": 6,
+        "avg_r": 0.095
+      },
+      {
+        "n": 7,
+        "avg_r": 0.869
+      },
+      {
+        "n": 8,
+        "avg_r": 0.262
+      },
+      {
+        "n": 7,
+        "avg_r": 0.227
+      }
+    ],
     "esperado_r": -0.04,
-    "por_simbolo": {},
+    "por_simbolo": {
+      "EURUSD": {
+        "n": 12,
+        "avg_r": 0.63
+      },
+      "GBPUSD": {
+        "n": 15,
+        "avg_r": 0.446
+      },
+      "USDJPY": {
+        "n": 7,
+        "avg_r": -0.666
+      }
+    },
     "abiertas_sin_terminar": 0
   },
   "H-B": {
-    "n": 0,
+    "n": 5,
+    "avg_r": -0.217,
+    "total_r": -1.09,
+    "win_rate": 60.0,
+    "t_stat": -0.32,
+    "ic95_media": [
+      -1.386,
+      0.951
+    ],
+    "sharpe_op": -0.143,
+    "dsr": 0.385,
+    "sharpe_azar_max": 0.0,
+    "n_trials": 1,
+    "drawdown_r": {
+      "real": 3.67,
+      "p50": 3.26,
+      "p95": 3.67
+    },
+    "tramo_antiguo": {
+      "n": 3,
+      "avg_r": -0.175
+    },
+    "tramo_reciente": {
+      "n": 2,
+      "avg_r": -0.281
+    },
+    "bloques": [
+      {
+        "n": 1,
+        "avg_r": -2.134
+      },
+      {
+        "n": 0,
+        "avg_r": null
+      },
+      {
+        "n": 2,
+        "avg_r": 0.805
+      },
+      {
+        "n": 1,
+        "avg_r": -1.533
+      },
+      {
+        "n": 1,
+        "avg_r": 0.971
+      }
+    ],
     "esperado_r": 0.067,
-    "por_simbolo": {}
+    "por_simbolo": {
+      "EURUSD": {
+        "n": 1,
+        "avg_r": 1.203
+      },
+      "GBPUSD": {
+        "n": 1,
+        "avg_r": -1.533
+      },
+      "US100": {
+        "n": 1,
+        "avg_r": -2.134
+      },
+      "USDJPY": {
+        "n": 1,
+        "avg_r": 0.406
+      },
+      "XAUUSD": {
+        "n": 1,
+        "avg_r": 0.971
+      }
+    }
   },
   "H-B_posiciones_en_sombra": {
     "XAUUSD": {
-      "direccion": "BUY",
-      "desde": "2026-10-06",
-      "entrada": 4139.24,
-      "sesiones_restantes": 15,
-      "riesgo_px": 288.047515
+      "direccion": "SELL",
+      "desde": "2026-12-03",
+      "entrada": 3664.93,
+      "sesiones_restantes": 17,
+      "riesgo_px": 268.169614
     },
     "EURUSD": {
       "direccion": "SELL",
-      "desde": "2026-09-30",
-      "entrada": 1.13418,
-      "sesiones_restantes": 11,
-      "riesgo_px": 0.014071
+      "desde": "2026-11-27",
+      "entrada": 1.09673,
+      "sesiones_restantes": 13,
+      "riesgo_px": 0.015928
     },
     "GBPUSD": {
       "direccion": "SELL",
-      "desde": "2026-10-01",
-      "entrada": 1.32642,
-      "sesiones_restantes": 12,
-      "riesgo_px": 0.0194
+      "desde": "2026-11-30",
+      "entrada": 1.3100399999999999,
+      "sesiones_restantes": 14,
+      "riesgo_px": 0.020579
     },
     "US100": {
       "direccion": "BUY",
-      "desde": "2026-09-23",
-      "entrada": 30714.0,
-      "sesiones_restantes": 6,
-      "riesgo_px": 1848.407489
+      "desde": "2026-11-20",
+      "entrada": 26478.3,
+      "sesiones_restantes": 8,
+      "riesgo_px": 1866.406132
     },
     "USDJPY": {
       "direccion": "BUY",
-      "desde": "2026-09-30",
-      "entrada": 157.283,
-      "sesiones_restantes": 11,
-      "riesgo_px": 4.21346
+      "desde": "2026-11-27",
+      "entrada": 159.216,
+      "sesiones_restantes": 13,
+      "riesgo_px": 3.410707
     }
   }
 }

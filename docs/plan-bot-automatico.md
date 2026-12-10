@@ -72,10 +72,18 @@ Cada fase termina con `python -m pytest tests -q` en verde, un commit y la docum
 
   Se conservan las dos vías remotas: la clave del celular, vía Vercel, y las claves del motor en el VPS. Quedan 186 tests en verde.
 - [x] [ADR 0001](adr/0001-bot-python-mas-ea-guardian.md): Python como cerebro y EA Guardián que solo protege.
-- [ ] Ejecutar `python forward.py run`. **Bloqueado:** la demo 114125612 ya no existe; MT5 responde «Invalid account» (las demos de MetaQuotes caducan por inactividad). Hay que abrir una demo nueva en MetaQuotes-Demo y dejar guardada la contraseña. La prueba a futuro no se invalida, porque mide precios de mercado y no la cuenta.
+- [x] Cuenta demo nueva. La 114125612 caducó por inactividad («Invalid account»), y el 10-dic se abrió la **116947655** en MetaQuotes-Demo: cobertura (hedge), 100 000 USD, 1:100. US100 se resuelve a `USTEC`, el mismo símbolo con que se congeló la caché, así que la prueba no cambia.
+- [x] `python forward.py run` el 10-dic, con 8 semanas después de la congelación y ninguna regla modificada. Resultados en la tabla siguiente.
 - [ ] Resolver las [decisiones pendientes](#decisiones-que-son-tuyas).
 
-**Terminada cuando** `forward_results.json` tenga datos de después del 15-oct y las decisiones estén tomadas.
+| Estrategia | n | R medio | t | IC 95 % | Lectura |
+|---|---|---|---|---|---|
+| Motor intradía | 34 | +0,28 | 1,28 | −0,15 a +0,71 | No significativo. El intervalo incluye el −0,04 del backtest. Las operaciones se concentran en EURUSD (12) y GBPUSD (15), que se mueven juntos, y USDJPY da −0,67 |
+| H-B (12 meses, D1) | 5 | −0,22 | −0,32 | −1,55 a +1,11 | Ruido puro: 5 operaciones no dicen nada |
+
+**Qué significa:** nada cambia todavía. Con la dispersión observada (≈ 1,3R por operación), confirmar +0,28R necesitaría unas 83 operaciones, y confirmar +0,05R unas 2600. **No se tocan las reglas por este resultado**: hacerlo sería elegir a posteriori y anularía la prueba. La próxima lectura será a mediados de enero de 2027.
+
+**Terminada cuando** las decisiones estén tomadas.
 
 ### Fase 1 · Motor desatendido (2-3 sesiones)
 
@@ -86,6 +94,7 @@ Objetivo: el motor corre solo y sobrevive a caídas, cuelgues y reinicios del PC
 - Abre `terminal64.exe` si no está, espera a que tenga sesión iniciada y, si no la consigue, alerta.
 - Guarda en SQLite el estado del auto-trading, del modo y de las pausas; hoy se pierde al reiniciar.
 - Bloqueo de instancia única, para que nunca haya dos motores contra la misma cuenta.
+- Comprobación de la cuenta al conectar. En una cuenta *netting*, las dos patas de un plan se fusionarían en una sola posición, así que el motor se niega a enviar planes divididos. Además avisa si «Algo Trading» está apagado en el terminal (hoy lo está).
 - `start_terminal.bat` sigue sirviendo para el uso manual con panel. `vps/arrancar_motor_vps.bat` pasa a lanzar el watchdog en vez de su bucle propio.
 
 Criterios:
@@ -94,6 +103,7 @@ Criterios:
 - SI hay más de 10 reinicios en una hora, ENTONCES EL SISTEMA deja de reiniciar, deja el auto-trading apagado y alerta.
 - CUANDO el motor arranca, EL SISTEMA recupera el estado de auto-trading y pausas que había antes del reinicio.
 - SI ya hay un motor escuchando, ENTONCES un segundo arranque termina sin conectarse a MT5.
+- SI la cuenta conectada es *netting*, ENTONCES EL SISTEMA no envía planes en dos patas y lo avisa.
 
 **Terminada cuando** matar el proceso a mano, colgarlo con un `sleep` de prueba y reiniciar Windows dejen siempre el motor de vuelta sin tocar nada.
 
@@ -187,7 +197,7 @@ No se planifica por fecha. Se activa cuando una estrategia completa ENSAYO_DEMO.
 
 ## Decisiones que son tuyas
 
-1. **Modo ensayo en demo.** La constitución 1 prohíbe el auto-trading sin ventaja demostrada, **también en demo**. Propongo enmendarla así: *«…salvo en cuenta demo, en la etapa ENSAYO_DEMO, para medir la ejecución»*. Así el bot puede operar solo desde la fase 4 en tu demo 114125612 y medir deslizamiento, rechazos y comportamiento real sin arriesgar dinero. Recomiendo que sí.
+1. **Modo ensayo en demo.** La constitución 1 prohíbe el auto-trading sin ventaja demostrada, **también en demo**. Propongo enmendarla así: *«…salvo en cuenta demo, en la etapa ENSAYO_DEMO, para medir la ejecución»*. Así el bot puede operar solo desde la fase 4 en tu demo 116947655 y medir deslizamiento, rechazos y comportamiento real sin arriesgar dinero. Recomiendo que sí.
 2. **Dónde corre:** este PC al principio y VPS cuando haya algo que operar. Recomiendo empezar aquí.
 3. **Comandos de Telegram:** solo lectura más pausa (recomendado) o también cierre de posiciones del bot. Abrir operaciones desde el chat queda fuera en cualquier caso.
 
