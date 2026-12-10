@@ -217,11 +217,33 @@ def periodic_checks(now: float) -> None:
                             ". La prueba a futuro deja de valer desde ahora.", key="reglas")
 
     now_local = datetime.now()
+    run_weekly_forward(now_local)
     if alertas.summary_due(now_local, load_setting("summary_sent_on"), alertas.summary_hour()):
         text = alertas.build_daily_summary(now_local, latest_market, bot_paused, auto_trading_enabled,
                                            closed_r_since(24), closed_r_since(24 * 7), forward.load_results())
         notifier.notify(text)
         save_setting("summary_sent_on", now_local.strftime("%Y-%m-%d"))
+
+
+def run_weekly_forward(now_local: datetime) -> None:
+    """Fase 5: en fin de semana recalcula la prueba a futuro y la manda por Telegram (antes era manual)."""
+    global backtest_running
+    if backtest_running or not is_mt5_live():
+        return
+    if not alertas.weekly_forward_due(now_local, (forward.load_results() or {}).get("generado")):
+        return
+    if forward.load_config() is None:
+        return
+    backtest_running = True
+    bot_runtime.write_heartbeat(grace_seconds=bot_runtime.LONG_TASK_GRACE_SECONDS, mt5_connected=True)
+    try:
+        results = forward.run(mt5)
+        bot_copilot.log_event("🧪 Prueba a futuro semanal actualizada", "SYSTEM")
+        notifier.notify(alertas.build_forward_report(results))
+    except Exception as e:
+        notifier.notify(f"⚠️ No se pudo calcular la prueba a futuro semanal: {e}", key="forward_semanal")
+    finally:
+        backtest_running = False
 
 
 def start_command_poller() -> None:

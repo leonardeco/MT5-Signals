@@ -345,6 +345,38 @@ def build_daily_summary(now_local: datetime, market: dict, paused: bool, autotra
     return "\n".join(lines)
 
 
+def weekly_forward_due(now_local: datetime, last_generated_iso: Optional[str], min_days: int = 6) -> bool:
+    """La prueba a futuro se recalcula en fin de semana (mercado cerrado, nada que gestionar), como mucho una vez."""
+    if now_local.weekday() < 5:
+        return False
+    if not last_generated_iso:
+        return True
+    try:
+        last = datetime.fromisoformat(last_generated_iso).astimezone().replace(tzinfo=None)
+    except ValueError:
+        return True
+    return (now_local - last).days >= min_days
+
+
+def build_forward_report(results: dict) -> str:
+    """Resumen semanal de la prueba a futuro: n, media, t e IC95 por estrategia, y si las reglas siguen intactas."""
+    lines = [f"🧪 Prueba a futuro semanal (reglas congeladas el {str(results.get('congelado', ''))[:10]})"]
+    for name in ("MOTOR", "H-B"):
+        r = results.get(name) or {}
+        if not r:
+            continue
+        avg, t, ic = r.get("avg_r"), r.get("t_stat"), r.get("ic95_media")
+        lines.append(f"• {name}: n={r.get('n', 0)}"
+                     + (f" · {avg:+.3f}R" if isinstance(avg, (int, float)) else "")
+                     + (f" · t {t:.2f}" if isinstance(t, (int, float)) else "")
+                     + (f" · IC95 [{ic[0]:+.2f}, {ic[1]:+.2f}]" if ic else "")
+                     + f" (esperado {r.get('esperado_r', 0):+.3f}R)")
+    changed = results.get("reglas_modificadas") or []
+    lines.append("⚠️ Reglas modificadas: " + ", ".join(changed) + ". La prueba deja de valer." if changed
+                 else "✅ Reglas intactas. Nada es concluyente hasta que t ≥ 2 con suficiente muestra.")
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- uso directo
 
 def _main(argv: list[str]) -> int:

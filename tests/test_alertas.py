@@ -276,3 +276,26 @@ def test_open_plan_notifies_rejections(monkeypatch):
     main.open_plan(db, "EURUSD", "EURUSD", "BUY", 0.2, 1.09, 1.105, 1.12, 80, "QuantBot 80")
     assert fake.msgs == [("⛔ Orden BUY EURUSD rechazada: AutoTrading disabled by client (10027)",
                           "orden_rechazada_EURUSD")]
+
+
+# ---------------------------------------------------------------- fase 5: prueba a futuro semanal
+
+@pytest.mark.parametrize("now,last,due", [
+    (datetime(2026, 12, 10, 9), None, False),                        # jueves: nunca entre semana
+    (datetime(2026, 12, 12, 9), None, True),                         # sábado sin cálculo previo
+    (datetime(2026, 12, 12, 9), "2026-12-10T08:00:00+00:00", False), # hace 2 días: espera
+    (datetime(2026, 12, 19, 9), "2026-12-12T14:00:00+00:00", True),  # sábado siguiente
+    (datetime(2026, 12, 13, 9), "basura", True),
+])
+def test_weekly_forward_due(now, last, due):
+    assert alertas.weekly_forward_due(now, last) is due
+
+
+def test_forward_report_text():
+    res = {"congelado": "2026-10-15T08:10:38+00:00", "reglas_modificadas": [],
+           "MOTOR": {"n": 34, "avg_r": 0.282, "t_stat": 1.28, "ic95_media": [-0.15, 0.71], "esperado_r": -0.04},
+           "H-B": {"n": 5, "avg_r": -0.217, "t_stat": -0.32, "ic95_media": None, "esperado_r": 0.067}}
+    text = alertas.build_forward_report(res)
+    assert "2026-10-15" in text and "MOTOR: n=34 · +0.282R · t 1.28 · IC95 [-0.15, +0.71]" in text
+    assert "H-B: n=5" in text and "Reglas intactas" in text
+    assert "deja de valer" in alertas.build_forward_report({**res, "reglas_modificadas": ["setups.py"]})
