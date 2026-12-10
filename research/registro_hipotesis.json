@@ -747,8 +747,69 @@
         "n_min": 100
       },
       "registrada": "2026-12-10T12:50:58",
-      "estado": "registrada",
-      "resultado": null
+      "estado": "no pasa",
+      "resultado": {
+        "pasa": false,
+        "fallos": [
+          "t -1.53 < 2.0",
+          "DSR 0.001 < 0.95",
+          "tramo_antiguo -0.004 ≤ 0",
+          "tramo_reciente -0.041 ≤ 0"
+        ],
+        "coste_medio_r": 0.007,
+        "media_bruta_r": -0.016,
+        "total": {
+          "n": 6144,
+          "avg_r": -0.023,
+          "total_r": -141.46,
+          "win_rate": 49.7,
+          "t_stat": -1.53,
+          "ic95_media": [
+            -0.051,
+            0.007
+          ],
+          "sharpe_op": -0.02,
+          "dsr": 0.001,
+          "sharpe_azar_max": 0.025,
+          "n_trials": 23,
+          "drawdown_r": {
+            "real": 188.89,
+            "p50": 181.73,
+            "p95": 233.19
+          },
+          "tramo_antiguo": {
+            "n": 2954,
+            "avg_r": -0.004
+          },
+          "tramo_reciente": {
+            "n": 3190,
+            "avg_r": -0.041
+          },
+          "bloques": [
+            {
+              "n": 842,
+              "avg_r": -0.019
+            },
+            {
+              "n": 937,
+              "avg_r": 0.007
+            },
+            {
+              "n": 1175,
+              "avg_r": -0.001
+            },
+            {
+              "n": 1476,
+              "avg_r": -0.063
+            },
+            {
+              "n": 1714,
+              "avg_r": -0.021
+            }
+          ]
+        }
+      },
+      "evaluada": "2026-12-10T13:48:30"
     }
   ]
 }
