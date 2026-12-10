@@ -117,6 +117,10 @@ El motor y el vigilante avisan por Telegram de:
 
 Además, cada día a las 8:00 envían un resumen con saldo, día, R de las últimas 24 h y de 7 días, y la prueba a futuro.
 
+Cada sábado llega el informe de la prueba a futuro. Además, llega **una sola vez** un aviso cuando una estrategia
+tiene muestra suficiente para decidir (85 operaciones el motor intradía y 30 H-B), con el veredicto de si pasa la
+puerta. También avisa si alguna llega antes a t ≥ 2: es una señal temprana, para confirmar, no para actuar.
+
 | Comando | Qué hace |
 |---|---|
 | `/estado` | Conexión, saldo, día, auto-trading, pausa y señales activadas |

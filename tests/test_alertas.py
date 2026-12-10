@@ -299,3 +299,34 @@ def test_forward_report_text():
     assert "2026-10-15" in text and "MOTOR: n=34 · +0.282R · t 1.28 · IC95 [-0.15, +0.71]" in text
     assert "H-B: n=5" in text and "Reglas intactas" in text
     assert "deja de valer" in alertas.build_forward_report({**res, "reglas_modificadas": ["setups.py"]})
+
+
+# ---------------------------------------------------------------- aviso de «ya hay muestra para decidir»
+
+def fwd(n, avg, t, old, new):
+    return {"n": n, "avg_r": avg, "t_stat": t, "tramo_antiguo": {"avg_r": old}, "tramo_reciente": {"avg_r": new}}
+
+
+def test_no_decision_alert_today():
+    """Datos reales del 10-dic: motor 34 ops +0,28R t 1,28; H-B 5 ops. Nada que decidir aún."""
+    res = {"reglas_modificadas": [], "MOTOR": fwd(34, 0.282, 1.28, 0.3, 0.25), "H-B": fwd(5, -0.217, -0.32, -0.1, -0.3)}
+    assert alertas.decision_alerts(res) == []
+
+
+def test_decision_alert_when_sample_is_reached():
+    res = {"MOTOR": fwd(85, 0.30, 2.4, 0.2, 0.4), "H-B": fwd(30, -0.05, -0.4, 0.1, -0.2)}
+    out = dict(alertas.decision_alerts(res))
+    assert "PASA la puerta" in out["decision_MOTOR"] and "REAL_MICRO" in out["decision_MOTOR"]
+    assert "NO pasa" in out["decision_H-B"]
+
+
+def test_gate_needs_both_halves_positive():
+    assert not alertas.forward_passes_gate(fwd(90, 0.3, 2.5, 0.6, -0.1))
+    assert alertas.forward_passes_gate(fwd(90, 0.3, 2.5, 0.2, 0.4))
+
+
+def test_early_signal_and_modified_rules():
+    early = {"MOTOR": fwd(40, 0.45, 2.2, 0.4, 0.5), "H-B": fwd(10, 0.1, 1.0, 0.1, 0.1)}
+    out = dict(alertas.decision_alerts(early))
+    assert list(out) == ["temprana_MOTOR"] and "no actuar aún" in out["temprana_MOTOR"]
+    assert alertas.decision_alerts({**early, "reglas_modificadas": ["setups.py"]}) == []

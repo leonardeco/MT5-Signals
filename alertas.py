@@ -377,6 +377,42 @@ def build_forward_report(results: dict) -> str:
     return "\n".join(lines)
 
 
+# Muestra a partir de la cual la prueba a futuro permite decidir (10-dic-2026). Motor: con la dispersión observada
+# (~1,3R por operación) hacen falta ~85 operaciones para confirmar +0,28R con t ≥ 2. H-B: su puerta pide n ≥ 30.
+DECISION_SAMPLE = {"MOTOR": 85, "H-B": 30}
+EARLY_MIN_N, GATE_T = 30, 2.0
+
+
+def forward_passes_gate(res: dict) -> bool:
+    """Puerta de la prueba a futuro: t ≥ 2, media positiva y los dos tramos (antiguo 60 % y reciente 40 %) positivos."""
+    halves = [(res.get(k) or {}).get("avg_r") for k in ("tramo_antiguo", "tramo_reciente")]
+    return ((res.get("t_stat") or 0) >= GATE_T and (res.get("avg_r") or 0) > 0
+            and all(isinstance(h, (int, float)) and h > 0 for h in halves))
+
+
+def decision_alerts(results: dict) -> list[tuple[str, str]]:
+    """(clave de una sola vez, texto) para cada estrategia que ya tiene muestra para decidir o una señal temprana."""
+    out = []
+    if results.get("reglas_modificadas"):
+        return out  # con reglas tocadas la prueba no vale: no hay nada que decidir
+    for name, needed in DECISION_SAMPLE.items():
+        r = results.get(name) or {}
+        n, t, avg = r.get("n") or 0, r.get("t_stat"), r.get("avg_r")
+        ok = forward_passes_gate(r)
+        stats = f"n={n}" + (f" · {avg:+.3f}R" if isinstance(avg, (int, float)) else "") + (
+            f" · t {t:.2f}" if isinstance(t, (int, float)) else "")
+        if n >= needed:
+            verdict = ("✅ PASA la puerta de la prueba a futuro: tiene sentido plantear real con lote mínimo "
+                       "(REAL_MICRO al 0,25 %), con VPS y tu autorización explícita." if ok else
+                       "❌ NO pasa la puerta: con esta muestra no hay ventaja demostrada. Lo honesto es no llevarla "
+                       "a dinero real.")
+            out.append((f"decision_{name}", f"🧭 {name}: ya hay muestra para decidir ({stats}, objetivo {needed}).\n{verdict}"))
+        elif n >= EARLY_MIN_N and ok:
+            out.append((f"temprana_{name}", f"🔔 {name}: señal temprana ({stats}). Pasa la puerta antes de la muestra "
+                                            f"objetivo ({needed}); conviene esperar a confirmarla, no actuar aún."))
+    return out
+
+
 # ---------------------------------------------------------------- uso directo
 
 def _main(argv: list[str]) -> int:

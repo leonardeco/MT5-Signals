@@ -209,6 +209,7 @@ Criterios:
 - Prueba a futuro semanal automática: el motor la recalcula en fin de semana y la manda por Telegram.
 - **H-B2 (intento 23): no pasa.** Es la regla de H-B, sin tocar, en 27 mercados nuevos: −0,023R, t −1,53, con los dos tramos negativos. No hay evidencia de que H-B tenga una ventaja general. Detalle en [Investigación](investigacion.md#h-b2-la-prueba-fuera-de-muestra-10-dic-2026).
 - La investigación usa un MetaTrader aparte ([ADR 0002](adr/0002-terminal-separado-para-investigacion.md)), así que no cuelga al bot.
+- **Pausa en las ideas nuevas** (recomendación del 10-dic-2026): con 23 intentos, cada idea nueva sube el listón y la fuente limpia es la prueba a futuro. El motor avisa por Telegram cuando hay muestra para decidir (≈ 85 operaciones del motor, hacia marzo de 2027) y con qué veredicto.
 - Lección aprendida: las descargas de historia cuelgan el motor si corren a la vez, así que ahora se niegan a hacerlo.
 
 La única forma de que el bot llegue a operar con dinero es encontrar ventaja.

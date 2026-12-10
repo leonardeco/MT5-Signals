@@ -254,6 +254,10 @@ def run_weekly_forward(now_local: datetime) -> None:
         results = forward.run(mt5)
         bot_copilot.log_event("🧪 Prueba a futuro semanal actualizada", "SYSTEM")
         notifier.notify(alertas.build_forward_report(results))
+        for key, text in alertas.decision_alerts(results):
+            if not load_setting(f"aviso_{key}"):
+                notifier.notify(text)
+                save_setting(f"aviso_{key}", results.get("generado") or True)
     except Exception as e:
         notifier.notify(f"⚠️ No se pudo calcular la prueba a futuro semanal: {e}", key="forward_semanal")
     finally:
