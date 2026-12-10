@@ -2,7 +2,7 @@
 
 Reglas permanentes que toda spec, plan y tarea debe cumplir. Aprobada el 15-oct-2026.
 
-1. EL SISTEMA no ejecuta auto-trading en un par salvo que `history_allows_auto` lo apruebe con el criterio vigente (ambos tramos ≥ +0.05R, n ≥ 30 por tramo, t ≥ 2).
+1. EL SISTEMA no ejecuta auto-trading en un par salvo que `history_allows_auto` lo apruebe con el criterio vigente (ambos tramos ≥ +0.05R, n ≥ 30 por tramo, t ≥ 2). Única excepción: en una cuenta **demo** (`trade_mode` demo), una estrategia en la etapa ENSAYO_DEMO puede operar sola para medir la ejecución real. En cuenta real nunca opera sin pasar la puerta. *(Enmienda del 10-dic-2026, aprobada por el dueño.)*
 2. Todo backtest que alimente decisiones incluye spread, comisión y deslizamiento por símbolo.
 3. Toda hipótesis nueva se registra con su criterio de éxito antes de ejecutarse y suma al contador global de intentos.
 4. Ningún cambio de lógica de señales, riesgo u órdenes se integra sin tests en `tests/` y `python -m pytest tests -q` en verde.
