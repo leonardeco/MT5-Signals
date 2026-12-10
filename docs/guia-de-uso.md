@@ -21,6 +21,25 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8765
 cd frontend; npm run dev
 ```
 
+## Motor desatendido (sin abrir nada)
+
+El motor puede correr solo, sin el panel ni la consola. Lo lanza `vigilante.py`, que:
+- lo relanza si se cae (en unos 10 s) o si se cuelga (sin latido durante 3 min);
+- se rinde tras 10 reinicios en una hora y deja el auto-trading **apagado**;
+- espera, sin lanzar un segundo motor, si ya hay uno abierto con `start_terminal.bat`.
+
+El auto-trading y el modo del copiloto se guardan en la base de datos: tras un reinicio, el motor vuelve al mismo estado.
+
+```powershell
+.\servicio_motor.ps1 instalar   # arranca solo, oculto, cada vez que inicias sesión en Windows
+.\servicio_motor.ps1 estado     # si corre, último latido y últimas líneas del log
+.\servicio_motor.ps1 detener    # parada ordenada (el escáner termina su vuelta antes de cerrar)
+.\servicio_motor.ps1 quitar     # detiene y elimina la tarea
+```
+
+Los registros están en `logs\vigilante.log` (reinicios y alertas) y `logs\motor.log` (salida del motor). El panel
+local sigue funcionando igual: con el motor ya en marcha, `start_terminal.bat` solo abre el panel.
+
 ## Rutina diaria
 
 1. **Antes de la sesión** (02:00–15:00 hora de Colombia, lunes a viernes): comprueba que la banda roja «MT5 desconectado» no aparece y que el filtro de entorno no dice «Sin calendario».

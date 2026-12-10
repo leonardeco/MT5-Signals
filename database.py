@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import json
 from sqlalchemy import create_engine, Column, Integer, Float, String, DateTime, Text
 from sqlalchemy.orm import declarative_base, sessionmaker
 import MetaTrader5 as mt5
@@ -69,6 +70,42 @@ class DailyRiskState(Base):
     starting_balance = Column(Float)
     locked = Column(Integer, default=0)
     lock_reason = Column(Text, default="")
+
+class BotSetting(Base):
+    """Estado del bot que debe sobrevivir a un reinicio (auto-trading, modo). Valor en JSON."""
+    __tablename__ = "bot_settings"
+
+    key = Column(String(40), primary_key=True)
+    value = Column(Text, nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+
+
+def load_setting(key: str, default=None, session_factory=None):
+    """Lee un ajuste guardado; ante cualquier fallo devuelve `default` (el motor arranca con valores seguros)."""
+    try:
+        with (session_factory or SessionLocal)() as db:
+            row = db.get(BotSetting, key)
+            return json.loads(row.value) if row else default
+    except Exception as e:
+        print(f"[Ajustes] No se pudo leer {key}: {e}")
+        return default
+
+
+def save_setting(key: str, value, session_factory=None) -> bool:
+    try:
+        with (session_factory or SessionLocal)() as db:
+            row = db.get(BotSetting, key)
+            if not row:
+                row = BotSetting(key=key, value="null")
+                db.add(row)
+            row.value = json.dumps(value)
+            row.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            db.commit()
+        return True
+    except Exception as e:
+        print(f"[Ajustes] No se pudo guardar {key}: {e}")
+        return False
+
 
 TRADE_RECORD_ADDED_COLUMNS = {
     "tp1": "FLOAT", "group_id": "INTEGER", "leg": "VARCHAR(10)", "requested_price": "FLOAT",

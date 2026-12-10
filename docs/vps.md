@@ -118,9 +118,9 @@ MT5 es un programa de escritorio y solo funciona con una sesión de usuario abie
 `vps\arrancar_motor_vps.bat` hace lo siguiente:
 - Se niega a arrancar si `motor.env` no tiene clave.
 - Abre MT5 si no está abierto.
-- Arranca el motor solo en `127.0.0.1`.
-- Si el motor se cae, lo relanza a los 15 segundos.
-- Guarda la salida en `motor.log`.
+- Lanza `vigilante.py`, que arranca el motor solo en `127.0.0.1` y lo relanza si se cae o se cuelga (sin latido
+  durante 3 min). Tras 10 reinicios en una hora se rinde y deja el auto-trading apagado.
+- Guarda la salida en `logs\vigilante.log` y `logs\motor.log`.
 
 Para probar sin reiniciar, ejecuta la tarea: `schtasks /run /tn "MT5 Senales Motor"`.
 
@@ -161,8 +161,8 @@ reinicia el motor: las anteriores dejan de valer al momento.
 
 | Qué | Cómo |
 |---|---|
-| Actualizar el motor | `cd C:\MT5-Signals`, `git pull`, cierra la ventana del motor (la tarea lo relanza) |
-| Ver qué pasa | `motor.log` en la carpeta del motor |
+| Actualizar el motor | `cd C:\MT5-Signals`, `git pull` y `.\servicio_motor.ps1 detener`. Después ejecuta la tarea (`schtasks /run /tn "MT5 Senales Motor"`) |
+| Ver qué pasa | `.\servicio_motor.ps1 estado`, o `logs\vigilante.log` y `logs\motor.log` |
 | Cambiar las claves | Edita `motor.env` y reinicia el motor |
 | Cortar el acceso remoto | `tailscale serve off` en el VPS |
 | Volver al PC | Para la tarea en el VPS (`schtasks /end /tn "MT5 Senales Motor"`) y cierra MT5 allí antes de arrancar `start_terminal.bat` en el PC |

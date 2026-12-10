@@ -1,5 +1,5 @@
 @echo off
-REM Motor en un VPS Windows: abre MetaTrader 5, arranca el motor y lo relanza si se cae.
+REM Motor en un VPS Windows: abre MetaTrader 5 y arranca el vigilante, que relanza el motor si se cae o se cuelga.
 REM Pensado para la tarea programada "al iniciar sesion" (ver docs/vps.md). No abre el panel ni el navegador.
 Title MT5 Senales - Motor VPS
 COLOR 0A
@@ -24,8 +24,7 @@ if errorlevel 1 (
 
 if exist "venv\Scripts\activate.bat" (call venv\Scripts\activate.bat)
 
-:loop
-REM 2. MetaTrader 5 abierto y con sesion iniciada (guarda la contrasena al conectarte la primera vez)
+REM 2. MetaTrader 5 abierto (guarda la contrasena al conectarte la primera vez): el motor lo reconecta solo
 tasklist /fi "imagename eq terminal64.exe" 2>NUL | find /i "terminal64.exe" >NUL
 if errorlevel 1 (
     if not exist "%MT5_PATH%" (
@@ -38,10 +37,8 @@ if errorlevel 1 (
     ping -n 20 127.0.0.1 >nul
 )
 
-REM 3. Motor solo en 127.0.0.1: desde fuera se llega por Tailscale (tailscale serve), nunca abriendo el puerto
-echo %date% %time% Arrancando el motor en 127.0.0.1:%API_PORT%
-python -m uvicorn main:app --host 127.0.0.1 --port %API_PORT% >> motor.log 2>&1
-echo %date% %time% El motor se detuvo (codigo %errorlevel%). Reinicio en 15 s... >> motor.log
-echo %date% %time% El motor se detuvo. Reinicio en 15 s...
-ping -n 16 127.0.0.1 >nul
-goto loop
+REM 3. El vigilante lanza el motor solo en 127.0.0.1 y lo reinicia si se cae o se cuelga (logs\vigilante.log).
+REM    Desde fuera se llega por Tailscale (tailscale serve), nunca abriendo el puerto.
+echo %date% %time% Arrancando el vigilante del motor en 127.0.0.1:%API_PORT%
+python vigilante.py
+echo %date% %time% El vigilante termino (codigo %errorlevel%). Revisa logs\vigilante.log

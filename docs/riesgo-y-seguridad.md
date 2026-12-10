@@ -12,7 +12,11 @@
 | Exposición | Máximo 2 símbolos abiertos por divisa, oro o índice | `news_filter.py · exposure_check` |
 | Auto-trading | Solo en símbolos que pasan `history_allows_auto` (ambos tramos ≥ +0,05R, n ≥ 30 por tramo, t ≥ 2) | `main.py` |
 | Cierre de emergencia | Solo posiciones con `MAGIC_NUMBER = 202605`. Las manuales y las de otros EAs no se tocan | `risk_guardian.py` |
-| Parcial en el broker | El plan va en dos órdenes (TP1 y TP2); el broker cierra la mitad aunque la app esté apagada | `execution.py` |
+| Parcial en el broker | El plan va en dos órdenes (TP1 y TP2); el broker cierra la mitad aunque la app esté apagada. **En una cuenta netting** las dos órdenes se fusionarían, así que el plan va en una sola orden y la app hace el parcial | `execution.py`, `main.py · open_plan` |
+| Tipo de cuenta | Cada minuto se comprueba si la cuenta es demo o real, de cobertura o netting, y si «Algo Trading» está encendido. Sin datos de la cuenta o con Algo Trading apagado, el auto-trading no envía nada | `bot_runtime.py · account_check` |
+| Cuenta real | El auto-trading no opera en una cuenta real salvo `MT5_ALLOW_REAL=true` en `motor.env` | `main.py · auto_trade_account_ok` |
+| Un solo motor | El motor reserva el puerto local 47841 **antes** de conectar con MT5; un segundo motor no arranca | `bot_runtime.py`, `main.py · lifespan` |
+| Vigilante | Relanza el motor caído o colgado. Tras 10 reinicios en una hora se rinde y deja el auto-trading apagado | `vigilante.py` |
 
 **Límite conocido.** Mover la pata TP2 a breakeven sí necesita la app abierta.
 

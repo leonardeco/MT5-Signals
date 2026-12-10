@@ -74,7 +74,7 @@ Cada fase termina con `python -m pytest tests -q` en verde, un commit y la docum
 - [x] [ADR 0001](adr/0001-bot-python-mas-ea-guardian.md): Python como cerebro y EA Guardián que solo protege.
 - [x] Cuenta demo nueva. La 114125612 caducó por inactividad («Invalid account»), y el 10-dic se abrió la **116947655** en MetaQuotes-Demo: cobertura (hedge), 100 000 USD, 1:100. US100 se resuelve a `USTEC`, el mismo símbolo con que se congeló la caché, así que la prueba no cambia.
 - [x] `python forward.py run` el 10-dic, con 8 semanas después de la congelación y ninguna regla modificada. Resultados en la tabla siguiente.
-- [ ] Resolver las [decisiones pendientes](#decisiones-que-son-tuyas).
+- [x] Las tres [decisiones](#decisiones-aprobadas-el-10-dic-2026), aprobadas.
 
 | Estrategia | n | R medio | t | IC 95 % | Lectura |
 |---|---|---|---|---|---|
@@ -83,11 +83,25 @@ Cada fase termina con `python -m pytest tests -q` en verde, un commit y la docum
 
 **Qué significa:** nada cambia todavía. Con la dispersión observada (≈ 1,3R por operación), confirmar +0,28R necesitaría unas 83 operaciones, y confirmar +0,05R unas 2600. **No se tocan las reglas por este resultado**: hacerlo sería elegir a posteriori y anularía la prueba. La próxima lectura será a mediados de enero de 2027.
 
-**Terminada cuando** las decisiones estén tomadas.
+**Fase 0 terminada el 10-dic-2026.**
 
 ### Fase 1 · Motor desatendido (2-3 sesiones)
 
 Objetivo: el motor corre solo y sobrevive a caídas, cuelgues y reinicios del PC.
+
+**Estado (10-dic-2026): hecha y probada en vivo** con MT5 conectado a la demo 116947655:
+
+| Prueba | Resultado |
+|---|---|
+| Matar el motor | Relanzado en 12 s, con el modo guardado intacto |
+| Congelar el motor (vivo, sin latido) | Detectado y relanzado. Prueba hecha con la tolerancia bajada a 20 s; la normal es 180 s |
+| Segundo motor | Se niega a arrancar antes de conectar con MT5 (código 3) |
+| Motor abierto a mano | El vigilante espera y no lanza otro |
+| Parada ordenada | El motor cierra limpio en 1,5 s |
+
+Falta **instalar la tarea de Windows** (`.\servicio_motor.ps1 instalar`), que toca la configuración del sistema y la decides tú, y **reiniciar Windows** para comprobarla. El resto está en `vigilante.py`, `bot_runtime.py` y `servicio_motor.ps1`.
+
+Además de lo previsto, ya se aplica la protección de cuenta real (`MT5_ALLOW_REAL`) que estaba prevista para la fase 4.
 
 - `bot/watchdog.py`, adaptado de BOT-IQ: lanza uvicorn, vigila el latido que escribe `market_scanner_loop` y reinicia con espera creciente. Log rotativo en `logs/motor.log`.
 - `servicio_motor.ps1`: tarea de Windows al iniciar sesión, oculta y sin permisos de administrador.
@@ -195,11 +209,11 @@ No se planifica por fecha. Se activa cuando una estrategia completa ENSAYO_DEMO.
 
 ---
 
-## Decisiones que son tuyas
+## Decisiones (aprobadas el 10-dic-2026)
 
-1. **Modo ensayo en demo.** La constitución 1 prohíbe el auto-trading sin ventaja demostrada, **también en demo**. Propongo enmendarla así: *«…salvo en cuenta demo, en la etapa ENSAYO_DEMO, para medir la ejecución»*. Así el bot puede operar solo desde la fase 4 en tu demo 116947655 y medir deslizamiento, rechazos y comportamiento real sin arriesgar dinero. Recomiendo que sí.
-2. **Dónde corre:** este PC al principio y VPS cuando haya algo que operar. Recomiendo empezar aquí.
-3. **Comandos de Telegram:** solo lectura más pausa (recomendado) o también cierre de posiciones del bot. Abrir operaciones desde el chat queda fuera en cualquier caso.
+1. **Modo ensayo en demo: sí.** La [constitución 1](constitution.md) queda enmendada: en cuenta demo, una estrategia en ENSAYO_DEMO puede operar sola para medir la ejecución. En cuenta real nunca opera sin pasar la puerta. Se aplica desde la fase 4, en la demo 116947655.
+2. **Dónde corre:** en este PC primero, y en un VPS ([docs/vps.md](vps.md)) cuando haya algo que operar.
+3. **Telegram:** solo lectura más pausa (`/estado`, `/posiciones`, `/pausar`, `/reanudar`). Sin comandos para abrir ni cerrar operaciones.
 
 ## Calendario orientativo
 

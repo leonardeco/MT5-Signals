@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 import math
 import os
+import signal
 import time
 from typing import Optional
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Query, Request
@@ -31,16 +32,23 @@ import forward
 from risk_guardian import DailyKillSwitch
 from news_filter import MarketEnvironmentFilter, desk_verdict
 import view_relay
+import bot_runtime
 from quant_bot_copilot import QuantBotCopilot
 from database import (
     init_db, SessionLocal, TradeRecord, KillSwitchEvent,
-    log_strong_signal_if_new, sync_open_trades_with_mt5_history
+    log_strong_signal_if_new, sync_open_trades_with_mt5_history, load_setting, save_setting
 )
 
 WATCHLIST = ["XAUUSD", "EURUSD", "GBPUSD", "US100", "USDJPY"]
 MAGIC_NUMBER = 202605
-auto_trading_enabled = False
+auto_trading_enabled = False  # se recupera de la base de datos al arrancar (lifespan)
 AUTO_TRADE_RETRY_SECONDS = 120
+# Cuenta REAL: el auto-trading no opera salvo que esta variable lo permita explícitamente (motor.env)
+ALLOW_REAL = os.environ.get("MT5_ALLOW_REAL", "").strip().lower() in ("1", "true", "si", "sí", "yes")
+ACCOUNT_CHECK_SECONDS = 60
+account_state: dict = bot_runtime.account_check(None, None, mt5)
+_account_checked_at = 0.0
+_instance_lock = None
 backtest_results = backtest.load_results()
 backtest_running = False
 auto_trade_cooldown: dict[str, float] = {}
@@ -87,6 +95,39 @@ def add_signal_context(res: dict, symbol: str) -> dict:
     res["money"] = plan_money(mt5, broker, res["direction"], res.get("recommended_lot", 0.0),
                               res.get("entry_price", 0.0), res.get("sl", 0.0), res.get("tp1"), res.get("tp"))
     return res
+
+def set_autotrading(enabled: bool, reason: str = "") -> None:
+    """Cambia el auto-trading y lo guarda: tras un reinicio el motor vuelve al mismo estado."""
+    global auto_trading_enabled
+    auto_trading_enabled = bool(enabled)
+    save_setting("autotrading", auto_trading_enabled)
+    if reason:
+        bot_copilot.log_event(reason, "SYSTEM")
+
+
+def refresh_account_state(force: bool = False) -> dict:
+    """Relee el tipo de cuenta y el botón Algo Trading cada minuto; avisa en la bitácora cuando cambia."""
+    global account_state, _account_checked_at
+    now = time.time()
+    if not force and now - _account_checked_at < ACCOUNT_CHECK_SECONDS:
+        return account_state
+    _account_checked_at = now
+    try:
+        new_state = bot_runtime.account_check(mt5.account_info(), mt5.terminal_info(), mt5)
+    except Exception as e:
+        print(f"[Cuenta] No se pudo leer: {e}")
+        return account_state
+    if new_state["warnings"] != account_state.get("warnings") or new_state["login"] != account_state.get("login"):
+        for w in new_state["warnings"]:
+            bot_copilot.log_event(f"⚠️ {w}", "CRITICAL")
+    account_state = new_state
+    return account_state
+
+
+def auto_trade_account_ok(state: dict, allow_real: bool) -> bool:
+    """La cuenta permite operar solo: datos conocidos, Algo Trading encendido y demo (o real autorizada)."""
+    return bool(state.get("known") and state.get("algo_trading") and (state.get("demo") or allow_real))
+
 
 # In-memory Demo/Simulation state for when MT5 is offline
 simulated_account = {
@@ -322,8 +363,14 @@ def risk_capped_volume(symbol: str, broker_symbol: str, direction: str, requeste
 
 def open_plan(db, symbol: str, broker_symbol: str, direction: str, volume: float, sl: float,
               tp1: Optional[float], tp2: float, score: Optional[int], comment: str):
-    """Envía el plan (dos patas TP1/TP2 si se puede) y registra cada pata en la bitácora. Devuelve (patas, error)."""
-    legs, err = send_plan_orders(broker_symbol, direction, volume, sl, tp1, tp2, MAGIC_NUMBER, comment)
+    """Envía el plan (dos patas TP1/TP2 si se puede) y registra cada pata en la bitácora. Devuelve (patas, error).
+
+    En una cuenta netting las dos patas se fusionarían en una posición: ahí va una sola orden a TP2 y la app hace
+    el parcial en TP1 (por eso la bitácora guarda tp1 en la pata UNICA).
+    """
+    split_ok = account_state.get("hedging") is not False
+    legs, err = send_plan_orders(broker_symbol, direction, volume, sl, tp1 if split_ok else None, tp2,
+                                 MAGIC_NUMBER, comment)
     group = legs[0][0].order if len(legs) > 1 or (legs and legs[0][2] == "TP1") else None
     for result, vol, leg in legs:
         db.add(TradeRecord(
@@ -352,6 +399,7 @@ async def market_scanner_loop():
     last_mt5_reconnect_check = 0.0
 
     while True:
+        live_flag = None
         try:
             now_ts = time.time()
             # Periodic MT5 auto-connect attempt if offline
@@ -365,6 +413,9 @@ async def market_scanner_loop():
                     pass
 
             live_mode = is_mt5_live()
+            live_flag = live_mode
+            if live_mode:
+                refresh_account_state()
             was_locked = kill_switch.state.get("locked", False)
 
             if live_mode:
@@ -399,7 +450,7 @@ async def market_scanner_loop():
                         reason=risk_status["lock_reason"]
                     ))
                     db.commit()
-                    auto_trading_enabled = False
+                    set_autotrading(False)
                     bot_copilot.log_event("🚨 Kill Switch Bloqueó el Trading Automático.", "CRITICAL")
 
                 if live_mode:
@@ -479,6 +530,7 @@ async def market_scanner_loop():
                             and res["bot_approved"]
                             and res.get("executable")
                             and history_allows_auto(res.get("history"))
+                            and auto_trade_account_ok(account_state, ALLOW_REAL)
                             and sym not in active_symbols
                             and time.time() >= auto_trade_cooldown.get(sym, 0.0)
                         ):
@@ -553,6 +605,7 @@ async def market_scanner_loop():
                 "signals": sorted(signals, key=lambda x: x["score"], reverse=True),
                 "positions": positions_data,
                 "verdict": desk_verdict(signals),
+                "account_check": account_state,
             }
             await clients.broadcast(latest_market)
             now = time.time()
@@ -572,11 +625,33 @@ async def market_scanner_loop():
         except Exception as e:
             print(f"[Scanner Error]: {e}")
 
+        # Latido para el vigilante: lo escribe ESTE bucle, así que si se cuelga deja de actualizarse
+        bot_runtime.write_heartbeat(mt5_connected=live_flag)
+        if bot_runtime.stop_requested():
+            # Entre dos vueltas, nunca a mitad de una orden: uvicorn cierra igual que con Ctrl+C
+            bot_copilot.log_event("⏹️ Parada ordenada solicitada por el vigilante.", "SYSTEM")
+            signal.raise_signal(signal.SIGINT)
+            return
+
         await asyncio.sleep(1.5)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _instance_lock, auto_trading_enabled
+    # Antes de tocar MT5: uvicorn arranca el escáner antes de ocupar su puerto, y un segundo motor operaría
+    _instance_lock = bot_runtime.acquire_instance_lock()
+    if _instance_lock is None:
+        raise RuntimeError(
+            f"Ya hay otro motor en este PC (puerto {bot_runtime.MOTOR_LOCK_PORT} ocupado): este no se conecta a MT5."
+        )
+    bot_runtime.clear_stop_request()
     init_db()
+    auto_trading_enabled = bool(load_setting("autotrading", False))
+    saved_mode = load_setting("bot_mode")
+    if saved_mode:
+        bot_copilot.set_mode(saved_mode)
+    if auto_trading_enabled:
+        bot_copilot.log_event("🤖 Auto-Trading recuperado ACTIVADO tras el reinicio.", "SYSTEM")
     mt5_ok = mt5_initialize()
     if not mt5_ok:
         print(f"[MT5 Info]: MT5 terminal no detectado aún ({mt5.last_error()}). Servidor activo en Modo Simulación.")
@@ -592,6 +667,9 @@ async def lifespan(app: FastAPI):
         mt5.shutdown()
     except Exception:
         pass
+    bot_runtime.clear_stop_request()
+    if _instance_lock is not None:
+        _instance_lock.close()
 
 SERVICE_ID = "mt5-senales"
 SERVICE_VERSION = "1.1.0"
@@ -944,18 +1022,14 @@ def close_all():
 @app.post("/bot/mode")
 def change_bot_mode(req: ModeRequest):
     res = bot_copilot.set_mode(req.mode)
+    save_setting("bot_mode", res["mode"])
     return res
 
 @app.post("/bot/autotrading")
 def toggle_autotrading(req: AutoTradingRequest):
-    global auto_trading_enabled
     if kill_switch.state.get("locked", False) and req.enabled:
         raise HTTPException(status_code=400, detail="No se puede habilitar: Kill Switch está activo")
-    auto_trading_enabled = req.enabled
-    bot_copilot.log_event(
-        f"🤖 Auto-Trading {'ACTIVADO ✅' if auto_trading_enabled else 'PAUSADO ⏸️'}",
-        "SYSTEM"
-    )
+    set_autotrading(req.enabled, f"🤖 Auto-Trading {'ACTIVADO ✅' if req.enabled else 'PAUSADO ⏸️'}")
     return {"autotrading": auto_trading_enabled}
 
 @app.post("/risk/reset")
@@ -1075,6 +1149,7 @@ async def run_backtest_endpoint(days: int = Query(backtest.DEFAULT_DAYS, ge=30, 
     if backtest_running:
         raise HTTPException(status_code=409, detail="Ya hay un backtest en curso")
     backtest_running = True
+    bot_runtime.write_heartbeat(grace_seconds=bot_runtime.LONG_TASK_GRACE_SECONDS, mt5_connected=True)
     try:
         # En el hilo del escáner a propósito: evita llamadas simultáneas a MT5 desde dos hilos (pausa ~15 s)
         backtest_results = backtest.run_backtest(WATCHLIST, days)
@@ -1100,6 +1175,7 @@ async def run_forward_endpoint():
     if backtest_running:
         raise HTTPException(status_code=409, detail="Ya hay un cálculo en curso")
     backtest_running = True
+    bot_runtime.write_heartbeat(grace_seconds=bot_runtime.LONG_TASK_GRACE_SECONDS, mt5_connected=True)
     try:
         # Igual que el backtest: en el hilo del escáner para no llamar a MT5 desde dos hilos a la vez
         results = forward.run(mt5)
@@ -1171,4 +1247,5 @@ def get_status(request: Request):
         "magic": MAGIC_NUMBER,
         "autotrading": auto_trading_enabled,
         "bot_mode": bot_copilot.mode,
+        "account_check": account_state,
     }

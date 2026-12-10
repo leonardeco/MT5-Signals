@@ -81,7 +81,9 @@ stateDiagram-v2
 | `news_filter.py` | Sesión, calendario de alto impacto (con caché en disco) y exposición por divisa |
 | `risk_guardian.py` | Kill switch diario persistente y cierre de emergencia por `MAGIC_NUMBER` |
 | `execution.py` | Validación de niveles, modos de llenado, reintentos con tick nuevo y órdenes divididas |
-| `database.py` | Tablas SQLite y sincronización con el historial de MT5 |
+| `database.py` | Tablas SQLite, ajustes persistentes del bot (`bot_settings`) y sincronización con el historial de MT5 |
+| `bot_runtime.py` | Latido, bloqueo de instancia única, parada ordenada y chequeo de la cuenta (demo/real, netting, Algo Trading) |
+| `vigilante.py` · `servicio_motor.ps1` | Motor desatendido: reinicio ante caída o cuelgue, y tarea de Windows al iniciar sesión |
 | `journal.py` | R, MAE/MFE y expectativa |
 | `backtest.py` · `costs.py` | Backtest con el mismo código del escáner y costes reales |
 | `forward.py` | Congelación de reglas y prueba en sombra |

@@ -1,0 +1,129 @@
+"""Piezas del funcionamiento desatendido, compartidas por el motor (main.py) y el vigilante (vigilante.py).
+
+- Latido: el bucle del escáner escribe `logs/latido.json` en cada vuelta. Si deja de actualizarse, el vigilante
+  sabe que el motor está colgado aunque el proceso siga vivo. Antes de un cálculo largo y legítimo (backtest,
+  prueba a futuro), el motor pide una prórroga con `grace_seconds`.
+- Bloqueo de instancia: un puerto local reservado mientras el proceso vive. Se toma ANTES de conectar con MT5,
+  porque uvicorn arranca el escáner antes de ocupar su puerto HTTP y un segundo motor llegaría a operar.
+- Parada ordenada: el vigilante crea `logs/.detener_motor`; el escáner lo ve entre dos vueltas (nunca a mitad de
+  una orden) y pide a uvicorn que cierre.
+- Chequeo de cuenta: demo o real, cobertura o netting, y si el botón «Algo Trading» del terminal está encendido.
+"""
+from __future__ import annotations
+
+import json
+import os
+import socket
+import time
+from pathlib import Path
+from typing import Any, Optional
+
+ROOT = Path(__file__).resolve().parent
+LOG_DIR = Path(os.environ.get("MOTOR_LOG_DIR") or ROOT / "logs")
+HEARTBEAT_FILE = Path(os.environ.get("MOTOR_HEARTBEAT_FILE") or LOG_DIR / "latido.json")
+STOP_MOTOR_FILE = LOG_DIR / ".detener_motor"
+MOTOR_LOCK_PORT = int(os.environ.get("MOTOR_LOCK_PORT", "47841"))
+
+# Cálculos largos que bloquean el escáner a propósito (MT5 no admite llamadas desde dos hilos)
+LONG_TASK_GRACE_SECONDS = 900
+
+
+# ---------------------------------------------------------------- latido
+
+def write_heartbeat(path: Path = HEARTBEAT_FILE, *, grace_seconds: float = 0.0, mt5_connected: Optional[bool] = None,
+                    now: Optional[float] = None) -> None:
+    """Escritura atómica (archivo temporal + reemplazo): el vigilante nunca lee un JSON a medias."""
+    now = time.time() if now is None else now
+    data = {"ts": now, "grace_until": now + max(0.0, grace_seconds), "pid": os.getpid(), "mt5_connected": mt5_connected}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError as e:
+        print(f"[Latido] No se pudo escribir: {e}")
+
+
+def read_heartbeat(path: Path = HEARTBEAT_FILE) -> Optional[dict]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def heartbeat_overdue(hb: Optional[dict], started_at: float, now: float, stale_seconds: float,
+                      startup_grace: float) -> float:
+    """Segundos de retraso más allá de lo tolerado; > 0 significa colgado.
+
+    Un latido anterior al arranque del proceso actual no cuenta (es del motor anterior): hasta que llegue el
+    primero, el plazo es el arranque más `startup_grace`.
+    """
+    if not hb or float(hb.get("ts", 0)) < started_at:
+        last_sign = started_at + startup_grace
+    else:
+        last_sign = max(float(hb.get("ts", 0)), float(hb.get("grace_until", 0)))
+    return now - last_sign - stale_seconds
+
+
+# ---------------------------------------------------------------- una sola instancia
+
+def acquire_instance_lock(port: int = MOTOR_LOCK_PORT) -> Optional[socket.socket]:
+    """Devuelve el socket reservado (hay que mantenerlo vivo) o None si otro proceso ya tiene el puerto.
+
+    En Windows, SO_EXCLUSIVEADDRUSE impide que un segundo proceso comparta el puerto.
+    """
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    try:
+        sock.bind(("127.0.0.1", port))
+        sock.listen(1)
+        return sock
+    except OSError:
+        sock.close()
+        return None
+
+
+def port_in_use(port: int, host: str = "127.0.0.1") -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex((host, port)) == 0
+
+
+# ---------------------------------------------------------------- parada ordenada
+
+def stop_requested(path: Path = STOP_MOTOR_FILE) -> bool:
+    return path.exists()
+
+
+def clear_stop_request(path: Path = STOP_MOTOR_FILE) -> None:
+    try:
+        path.unlink()
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------- cuenta
+
+def account_check(account: Any, terminal: Any, mt5_module: Any) -> dict:
+    """Qué permite la cuenta conectada. Sin datos de MT5 asume lo más restrictivo.
+
+    - split_allowed: en netting, dos órdenes del mismo símbolo se fusionan en UNA posición; las patas TP1/TP2
+      dejarían de existir. Ahí el plan va en una sola orden y la app hace el parcial.
+    - algo_trading: con el botón «Algo Trading» apagado, MT5 rechaza toda orden enviada desde Python (10027).
+    """
+    if account is None or terminal is None:
+        return {"known": False, "login": None, "demo": None, "hedging": None, "algo_trading": False,
+                "split_allowed": False, "warnings": ["Sin datos de la cuenta: no se envían órdenes automáticas."]}
+    demo = account.trade_mode == mt5_module.ACCOUNT_TRADE_MODE_DEMO
+    hedging = account.margin_mode == mt5_module.ACCOUNT_MARGIN_MODE_RETAIL_HEDGING
+    algo = bool(terminal.trade_allowed) and bool(getattr(account, "trade_expert", True))
+    warnings = []
+    if not hedging:
+        warnings.append("Cuenta netting: los planes van en una sola orden (sin patas TP1/TP2 en el broker).")
+    if not algo:
+        warnings.append("«Algo Trading» está apagado en MetaTrader: el bot no puede enviar órdenes.")
+    if not demo:
+        warnings.append("Cuenta REAL conectada.")
+    return {"known": True, "login": account.login, "demo": demo, "hedging": hedging, "algo_trading": algo,
+            "split_allowed": hedging, "warnings": warnings}

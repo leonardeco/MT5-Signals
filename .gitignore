@@ -25,3 +25,6 @@ research/cache/
 
 *.log
 .vercel
+
+# Latido, señales de parada y logs del vigilante
+logs/
