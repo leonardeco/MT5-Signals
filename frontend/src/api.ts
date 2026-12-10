@@ -73,6 +73,20 @@ export function getViewToken(): string {
   }
 }
 
+/**
+ * Enlace de acceso (mt5-signals.vercel.app/#clave=…), que llega por Telegram: guarda la clave en este navegador y la
+ * borra de la barra de direcciones. Va tras el «#», así que nunca viaja al servidor ni queda en registros.
+ */
+export function takeKeyFromLink(): boolean {
+  const hash = window.location.hash.replace(/^#/, '');
+  if (!hash) return false;
+  const key = new URLSearchParams(hash).get('clave')?.trim();
+  if (!key) return false;
+  setViewToken(key);
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  return true;
+}
+
 export function setViewToken(token: string) {
   const clean = token.trim();
   try {

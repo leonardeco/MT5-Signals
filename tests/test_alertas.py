@@ -330,3 +330,11 @@ def test_early_signal_and_modified_rules():
     out = dict(alertas.decision_alerts(early))
     assert list(out) == ["temprana_MOTOR"] and "no actuar aún" in out["temprana_MOTOR"]
     assert alertas.decision_alerts({**early, "reglas_modificadas": ["setups.py"]}) == []
+
+
+def test_access_link_keeps_the_key_after_the_hash():
+    link = alertas.access_link("abc-DEF_123", "https://mt5-signals.vercel.app/")
+    assert link == "https://mt5-signals.vercel.app/#clave=abc-DEF_123"
+    assert alertas.access_link("a b/c+") .endswith("#clave=a%20b%2Fc%2B")   # nada se rompe con símbolos raros
+    msg = alertas.access_link_message("k")
+    assert "#clave=k" in msg and "No lo reenvíes" in msg

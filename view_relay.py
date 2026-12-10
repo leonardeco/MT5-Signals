@@ -10,7 +10,9 @@ TOKEN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "viewer_to
 PUBLISH_EVERY_SECONDS = 5
 
 
-def ensure_view_token(path: str = TOKEN_PATH) -> str:
+def ensure_view_token(path: str | None = None) -> str:
+    # Sin valor por defecto fijo: TOKEN_PATH se lee al llamar (los tests lo cambian y nunca tocan el archivo real)
+    path = path or TOKEN_PATH
     if os.path.isfile(path):
         saved = open(path, encoding="utf-8").read().strip()
         if saved:

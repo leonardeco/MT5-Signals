@@ -16,8 +16,9 @@ Reglas:
 - El token nunca aparece en logs ni en errores.
 
 Uso directo:
-  python alertas.py prueba     envía un mensaje de prueba al chat configurado
-  python alertas.py chat-id    muestra los chats que escribieron al bot (para rellenar TELEGRAM_CHAT_ID)
+  python alertas.py prueba          envía un mensaje de prueba al chat configurado
+  python alertas.py chat-id         muestra los chats que escribieron al bot (para rellenar TELEGRAM_CHAT_ID)
+  python alertas.py enlace-celular  envía a tu chat el enlace de acceso a la app (un toque y queda guardada)
 """
 from __future__ import annotations
 
@@ -422,6 +423,22 @@ def decision_alerts(results: dict) -> list[tuple[str, str]]:
     return out
 
 
+APP_URL = "https://mt5-signals.vercel.app"
+
+
+def access_link(view_token: str, base: str = APP_URL) -> str:
+    """Enlace de acceso a la app: la clave va tras el «#» (no viaja al servidor) y la app la guarda al abrirlo."""
+    import urllib.parse
+    return f"{base.rstrip('/')}/#clave={urllib.parse.quote(view_token.strip(), safe='')}"
+
+
+def access_link_message(view_token: str, base: str = APP_URL) -> str:
+    return ("🔑 Acceso a la app del bot\n"
+            f"{access_link(view_token, base)}\n\n"
+            "Tócalo una vez en tu celular: la app guarda la clave y desde entonces entras directo.\n"
+            "No lo reenvíes: quien lo tenga ve tu cuenta y puede pausar el bot.")
+
+
 # ---------------------------------------------------------------- uso directo
 
 def _main(argv: list[str]) -> int:
@@ -438,6 +455,14 @@ def _main(argv: list[str]) -> int:
         return 1
     client = TelegramClient(token)
     cmd = argv[1] if len(argv) > 1 else "prueba"
+    if cmd == "enlace-celular":
+        if not chat_id:
+            print("Falta TELEGRAM_CHAT_ID en motor.env.")
+            return 1
+        import view_relay
+        ok = client.send_message(chat_id, access_link_message(view_relay.ensure_view_token()))
+        print("Enlace enviado a tu Telegram: ábrelo en el celular." if ok else "Telegram no aceptó el mensaje.")
+        return 0 if ok else 1
     if cmd == "chat-id":
         updates = client.get_updates(None, timeout=0)
         chats = {str(u["message"]["chat"]["id"]): u["message"]["chat"].get("first_name") or u["message"]["chat"].get("title")
