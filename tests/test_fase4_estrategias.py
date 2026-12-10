@@ -328,3 +328,30 @@ def test_degradation_demotes_automatically(monkeypatch):
     monkeypatch.setattr(main, "notifier", SimpleNamespace(notify=lambda *a, **k: True, enabled=False))
     main.check_degradation()
     assert main.strategy_stages["MOTOR"]["stage"] == "SOMBRA" and "degradación" in main.strategy_stages["MOTOR"]["reason"]
+
+
+# ---------------------------------------------------------------- aviso del día antes del rebalanceo
+
+def test_sessions_to_rebalance_matches_the_executor_grid():
+    close = np.linspace(1.0, 1.2, LOOKBACK + 1 + 3 * HOLD + HOLD)
+    for n in range(LOOKBACK + 2, len(close)):
+        left = HBX.sessions_to_rebalance(n)
+        if left == 1:
+            # con una vela cerrada más (mañana), el ejecutor ve día de rebalanceo
+            assert HBX.rebalance_plan(close[:n + 1]) is not None
+        if left is not None and left > 1:
+            assert HBX.rebalance_plan(close[:n + 1]) is None
+
+
+def test_reminder_window_in_local_time():
+    status = {"US100": {"sesiones_para_rebalanceo": 1, "hoy_servidor": "2026-12-18", "offset_servidor_h": 2},
+              "EURUSD": {"sesiones_para_rebalanceo": 7, "hoy_servidor": "2026-12-18", "offset_servidor_h": 2}}
+    text, key = HBX.rebalance_reminder(status, local_utc_offset_h=-5)     # Colombia
+    assert key == "2026-12-18" and "US100" in text and "EURUSD" not in text
+    # viernes 18 → la próxima sesión es el lunes 21; 01:00 servidor (UTC+2) = 18:00 del domingo en Colombia
+    assert "sesión del 21/12" in text and "domingo 20/12 18:00" in text and "lunes 21/12 15:00" in text
+
+
+def test_no_reminder_without_rebalance_tomorrow():
+    assert HBX.rebalance_reminder({"XAUUSD": {"sesiones_para_rebalanceo": 3, "hoy_servidor": "2026-12-18"}}, -5) is None
+    assert HBX.rebalance_reminder({}, -5) is None

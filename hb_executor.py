@@ -65,6 +65,45 @@ def current_period_start(n_closed: int) -> Optional[int]:
     return k_last + 1 if k_last + 1 <= k else None
 
 
+def sessions_to_rebalance(n_closed: int) -> Optional[int]:
+    """Sesiones que faltan para el próximo día de rebalanceo, contando HOY (la vela en curso) como 0.
+    1 = mañana (la próxima sesión del broker, festivos incluidos porque se cuentan velas reales)."""
+    start = current_period_start(n_closed)
+    if start is None:
+        return None
+    return start + HOLD - n_closed
+
+
+def next_weekday(day: date) -> date:
+    from datetime import timedelta
+    nxt = day + timedelta(days=1)
+    while nxt.weekday() >= 5:
+        nxt += timedelta(days=1)
+    return nxt
+
+
+def rebalance_reminder(status: dict, local_utc_offset_h: float) -> Optional[tuple[str, str]]:
+    """(texto, fecha del servidor del aviso) si mañana hay rebalanceo de H-B en algún símbolo; si no, None.
+    La ventana de H-B es de ENTRY_HOUR_SERVER a LAST_HOUR_SERVER (hora del servidor) del día de rebalanceo."""
+    from datetime import timedelta
+    due = {s: v for s, v in status.items() if v.get("sesiones_para_rebalanceo") == 1 and v.get("hoy_servidor")}
+    if not due:
+        return None
+    any_v = next(iter(due.values()))
+    today = date.fromisoformat(any_v["hoy_servidor"])
+    day = next_weekday(today)
+    shift = timedelta(hours=local_utc_offset_h - any_v.get("offset_servidor_h", 0))
+    opens = datetime.combine(day, datetime.min.time()) + timedelta(hours=ENTRY_HOUR_SERVER) + shift
+    closes = datetime.combine(day, datetime.min.time()) + timedelta(hours=LAST_HOUR_SERVER) + shift
+    days = {0: "lunes", 1: "martes", 2: "miércoles", 3: "jueves", 4: "viernes", 5: "sábado", 6: "domingo"}
+    fmt = lambda d: f"{days[d.weekday()]} {d.strftime('%d/%m %H:%M')}"
+    text = (f"⏰ Mañana es día de rebalanceo de H-B en {', '.join(sorted(due))} (sesión del {day.strftime('%d/%m')}, o la siguiente si es festivo).\n"
+            f"Deja el PC encendido un rato entre el {fmt(opens)} y el {fmt(closes)} (tu hora): H-B cierra el periodo "
+            f"anterior y abre el nuevo. Si el PC está apagado toda esa ventana, pierde la operación de este mes "
+            f"(nunca entra tarde).")
+    return text, any_v["hoy_servidor"]
+
+
 def tag_for(day: date) -> str:
     return f"{TAG} {day.isoformat()}"
 
@@ -100,6 +139,7 @@ class HBExecutor:
     done: dict = field(default_factory=dict)      # símbolo -> fecha del servidor ya procesada
     retry_at: dict = field(default_factory=dict)  # símbolo -> no reintentar antes de
     status: dict = field(default_factory=dict)    # símbolo -> último estado (para el panel y /estado)
+    server_offset_h: int = 0
 
     def run(self, stage: str, account: dict, allow_real: bool, gates_ok: bool, autotrading: bool) -> dict:
         for sym in self.symbols:
@@ -119,6 +159,8 @@ class HBExecutor:
         server_now = datetime.fromtimestamp(int(tick.time), timezone.utc)
         if server_now.date() != today:
             return None  # mercado sin la vela de hoy (fin de semana, festivo)
+        # Desfase del servidor respecto a UTC (la hora del tick es la del servidor), redondeado a horas
+        self.server_offset_h = round((int(tick.time) - self.clock()) / 3600)
         return today, server_now.hour
 
     def _run_symbol(self, sym: str, stage: str, account: dict, allow_real: bool, gates_ok: bool,
@@ -150,7 +192,8 @@ class HBExecutor:
             for p in stale:  # periodo vencido sin cerrar (el motor estaba apagado el día de rebalanceo)
                 self._close(sym, p, "periodo vencido")
             self.status[sym] = {"estado": "manteniendo" if positions and not stale else "sin posición",
-                                "periodo": expected}
+                                "periodo": expected, "sesiones_para_rebalanceo": sessions_to_rebalance(len(df)),
+                                "hoy_servidor": today.isoformat(), "offset_servidor_h": self.server_offset_h}
             self.done[sym] = today
             return
 

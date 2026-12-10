@@ -227,6 +227,11 @@ def periodic_checks(now: float) -> None:
         except Exception as e:
             notifier.notify(f"⚠️ No se pudo hacer la copia diaria de la base de datos: {e}", key="copia_db")
     run_weekly_forward(now_local)
+    reminder = hb_executor.rebalance_reminder(
+        hb_runner.status, datetime.now().astimezone().utcoffset().total_seconds() / 3600)
+    if reminder and load_setting("hb_aviso_rebalanceo") != reminder[1]:
+        notifier.notify(reminder[0])
+        save_setting("hb_aviso_rebalanceo", reminder[1])
     if alertas.summary_due(now_local, load_setting("summary_sent_on"), alertas.summary_hour()):
         text = alertas.build_daily_summary(now_local, latest_market, bot_paused, auto_trading_enabled,
                                            closed_r_since(24), closed_r_since(24 * 7), forward.load_results())
