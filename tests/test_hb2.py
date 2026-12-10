@@ -28,3 +28,12 @@ def test_universe_and_rules_match_the_registry():
     assert "1500 sesiones" in text and hb2_datos.MIN_SESIONES == 1500
     assert "1,5 × mediana del spread" in text and hb2_datos.SPREAD_MULT == 1.5 and hb2_datos.SPREAD_DAYS == 2
     assert entry["criterio"] == registry.DEFAULT_CRITERIO
+
+
+def test_research_uses_its_own_terminal_when_present(tmp_path):
+    from research import data
+    research, trading = tmp_path / "inv" / "terminal64.exe", tmp_path / "bot" / "terminal64.exe"
+    assert data.choose_terminal(research, trading) == (trading, False)   # sin copia: el del bot (motor parado)
+    research.parent.mkdir()
+    research.touch()
+    assert data.choose_terminal(research, trading) == (research, True)   # con copia: siempre la de investigación

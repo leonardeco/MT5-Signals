@@ -30,11 +30,51 @@ TF_NAMES = ("M5", "M15", "H1", "H4", "D1", "W1")
 START_YEARS = (2000, 2005, 2010, 2014, 2017, 2019, 2021, 2023, 2024, 2025)
 
 
+TRADING_TERMINAL = Path(os.environ.get("MT5_PATH", r"C:\Program Files\MetaTrader 5\terminal64.exe"))
+# Terminal SOLO para investigación (ADR 0002): una copia de MetaTrader en modo /portable. Las descargas largas
+# (MT5 reconstruye el D1 desde velas M1) bloquean el terminal que las atiende; así nunca es el del bot.
+RESEARCH_TERMINAL = Path(os.environ.get("MT5_RESEARCH_PATH",
+                                        str(Path.home() / "MT5-Investigacion" / "terminal64.exe")))
+START_WAIT_SECONDS = 45
+
+
+def choose_terminal(research: Path = RESEARCH_TERMINAL, trading: Path = TRADING_TERMINAL) -> tuple[Path, bool]:
+    """(ejecutable, portable). Con terminal de investigación se usa siempre ese; sin él, el del bot en modo normal
+    (y entonces connect() exige el motor parado)."""
+    return (research, True) if research.exists() else (trading, False)
+
+
+def terminal_running(exe: Path) -> bool:
+    """¿Hay un terminal64.exe abierto desde ESA ruta? (initialize(path=) abriría otro si no lo hay)."""
+    import subprocess
+    query = ("Get-CimInstance Win32_Process -Filter \"Name='terminal64.exe'\" | "
+             "ForEach-Object { $_.ExecutablePath }")
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", query], capture_output=True, text=True,
+                             timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return any(Path(line.strip()).resolve() == exe.resolve() for line in out.splitlines() if line.strip())
+
+
 def connect():
+    import subprocess
     import MetaTrader5 as mt5
-    path = os.environ.get("MT5_PATH", r"C:\Program Files\MetaTrader 5\terminal64.exe")
-    if not (mt5.initialize(path=path) if os.path.exists(path) else mt5.initialize()):
-        raise RuntimeError(f"No se pudo conectar con MT5: {mt5.last_error()}")
+    exe, portable = choose_terminal()
+    if not portable:
+        ensure_motor_stopped()  # sin terminal de investigación, solo con el motor parado
+    elif not terminal_running(exe):
+        subprocess.Popen([str(exe), "/portable"], cwd=str(exe.parent))
+        time.sleep(START_WAIT_SECONDS)
+    if not mt5.initialize(path=str(exe), portable=portable, timeout=120_000):
+        raise RuntimeError(f"No se pudo conectar con MT5 ({exe}): {mt5.last_error()}")
+    info = mt5.terminal_info()
+    if not info or Path(info.path).resolve() != exe.parent.resolve():
+        mt5.shutdown()
+        raise RuntimeError(f"Conectado a otro terminal ({getattr(info, 'path', '?')}) en vez de {exe.parent}")
+    if mt5.account_info() is None:
+        mt5.shutdown()
+        raise RuntimeError(f"El terminal {exe.parent} no tiene sesión: inicia sesión una vez (marca «Guardar contraseña»)")
     return mt5
 
 
@@ -155,7 +195,6 @@ def ensure_motor_stopped() -> None:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    ensure_motor_stopped()
     cmd = sys.argv[1] if len(sys.argv) > 1 else "rates"
     mt5 = connect()
     try:

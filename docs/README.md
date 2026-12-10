@@ -12,6 +12,7 @@
 - [Despliegue](despliegue.md): GitHub, Vercel, CI e integraciones posibles.
 - [Plan del bot automático](plan-bot-automatico.md): fases para que el motor opere solo y desatendido.
 - [ADR 0001](adr/0001-bot-python-mas-ea-guardian.md): por qué el cerebro sigue en Python y un EA MQL5 solo protege.
+- [ADR 0002](adr/0002-terminal-separado-para-investigacion.md): un MetaTrader aparte para investigar sin colgar el bot.
 
 ## Para investigar
 
