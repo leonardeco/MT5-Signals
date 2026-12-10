@@ -40,6 +40,25 @@ El auto-trading y el modo del copiloto se guardan en la base de datos: tras un r
 Los registros están en `logs\vigilante.log` (reinicios y alertas) y `logs\motor.log` (salida del motor). El panel
 local sigue funcionando igual: con el motor ya en marcha, `start_terminal.bat` solo abre el panel.
 
+## ¿Está todo listo? (diagnóstico)
+
+```powershell
+python diagnostico.py
+```
+
+Revisa en un paso la tarea de Windows, el motor y su latido, MetaTrader, la cuenta (demo o real, cobertura o
+netting), Algo Trading, el EA Guardián, Telegram, las estrategias que operan y la copia de la base de datos. Cada
+problema trae su solución. Sirve igual en este PC que en un VPS. No abre otra conexión con MetaTrader: lo lee todo
+del motor.
+
+El motor hace además una **copia diaria de `quant_terminal.db`** en `copias\` y guarda las 14 más recientes. Esa
+carpeta no se sube a git.
+
+> [!WARNING]
+> No ejecutes descargas de historia (`python -m research.data`, `python -m research.hb2_datos`) con el motor en
+> marcha: acaparan MetaTrader y el escáner se cuelga. Los scripts se niegan si detectan el motor. Detenlo antes con
+> `.\servicio_motor.ps1 detener` y vuelve a iniciarlo al terminar.
+
 ## Estrategias y etapas
 
 La tarjeta **Estrategias y etapas** del panel local muestra cada estrategia: el motor intradía y H-B (tendencia de

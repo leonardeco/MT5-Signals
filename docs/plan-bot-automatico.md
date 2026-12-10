@@ -205,6 +205,11 @@ Criterios:
 
 ### Fase 5 · Investigación continua (sesiones recurrentes)
 
+**Estado (10-dic-2026): en marcha.**
+- Prueba a futuro semanal automática: el motor la recalcula en fin de semana y la manda por Telegram.
+- **H-B2 registrada antes de medir (intento 23).** Aplica la regla de H-B, sin tocarla, a 28 mercados nuevos (15 divisas, 3 metales y 10 índices) para validarla fuera de muestra, con costes de 1,5 × el spread real.
+- Lección aprendida: las descargas de historia cuelgan el motor si corren a la vez, así que ahora se niegan a hacerlo.
+
 La única forma de que el bot llegue a operar con dinero es encontrar ventaja.
 
 - Tarea semanal automática: `forward.py run` más un resumen por Telegram del avance y la significancia acumulada.
@@ -215,6 +220,11 @@ La única forma de que el bot llegue a operar con dinero es encontrar ventaja.
 **Hecho cuando** sea un hábito: no tiene fin. Una estrategia sale de aquí hacia ENSAYO_DEMO solo si pasa su puerta.
 
 ### Fase 6 · Infraestructura 24/5 (1 sesión más la contratación)
+
+**Estado (10-dic-2026): lista la parte que no depende del VPS.**
+- `python diagnostico.py` revisa si la máquina está lista.
+- El motor hace una copia diaria en caliente de la base de datos (`copias\`, 14 días).
+- El 10-dic el PC estuvo apagado 9 horas sin operar: ese es el argumento para el VPS.
 
 - Opción A, **este PC**: gratis. Requiere desactivar la suspensión, tener un SAI si hay cortes, el inicio de sesión automático de Windows y aceptar huecos cuando el PC se apague.
 - Opción B, **VPS Windows** cerca del servidor del broker: unos 10-30 USD al mes. La guía ya existe en [docs/vps.md](vps.md) (Autologon, tarea al iniciar sesión, Tailscale serve y claves del motor). Falta que use el watchdog de la fase 1 en lugar del bucle del `.bat`.

@@ -127,3 +127,36 @@ def account_check(account: Any, terminal: Any, mt5_module: Any) -> dict:
         warnings.append("Cuenta REAL conectada.")
     return {"known": True, "login": account.login, "demo": demo, "hedging": hedging, "algo_trading": algo,
             "split_allowed": hedging, "warnings": warnings}
+
+
+# ---------------------------------------------------------------- copia diaria de la base de datos
+
+BACKUP_DIR = ROOT / "copias"
+BACKUP_KEEP = 14
+
+
+def backup_database(src: Path, dest_dir: Path = BACKUP_DIR, day: Optional[str] = None,
+                    keep: int = BACKUP_KEEP) -> Optional[Path]:
+    """Copia en caliente con la API de copia de SQLite (coherente aunque el motor esté escribiendo).
+    Una por día (quant_terminal_AAAA-MM-DD.db); conserva las `keep` más recientes."""
+    import sqlite3
+    from datetime import date as _date
+    if not src.exists():
+        return None
+    day = day or _date.today().isoformat()
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / f"{src.stem}_{day}.db"
+    # Cierre explícito: `with sqlite3.connect()` no cierra, y en Windows un archivo abierto no se puede borrar
+    source, target = sqlite3.connect(src), sqlite3.connect(dest)
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+    copies = sorted(dest_dir.glob(f"{src.stem}_*.db"))
+    for old in copies[:-keep] if keep > 0 else []:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return dest

@@ -28,3 +28,6 @@ research/cache/
 
 # Latido, señales de parada y logs del vigilante
 logs/
+
+# Copias diarias de quant_terminal.db (fase 6): contienen la bitácora, nunca a git
+copias/

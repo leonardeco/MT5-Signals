@@ -217,6 +217,15 @@ def periodic_checks(now: float) -> None:
                             ". La prueba a futuro deja de valer desde ahora.", key="reglas")
 
     now_local = datetime.now()
+    today = now_local.strftime("%Y-%m-%d")
+    if load_setting("backup_on") != today:
+        try:
+            copy = bot_runtime.backup_database(bot_runtime.ROOT / "quant_terminal.db", day=today)
+            save_setting("backup_on", today)
+            if copy:
+                print(f"[Copia] {copy.name}")
+        except Exception as e:
+            notifier.notify(f"⚠️ No se pudo hacer la copia diaria de la base de datos: {e}", key="copia_db")
     run_weekly_forward(now_local)
     if alertas.summary_due(now_local, load_setting("summary_sent_on"), alertas.summary_hour()):
         text = alertas.build_daily_summary(now_local, latest_market, bot_paused, auto_trading_enabled,

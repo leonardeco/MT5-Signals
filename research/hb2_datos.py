@@ -46,6 +46,17 @@ def median_spread(mt5, broker: str) -> float | None:
     return float(np.median(spreads)) if len(spreads) else None
 
 
+def cached_today(sym: str):
+    """Reanudable: la historia guardada hoy no se vuelve a pedir (cada símbolo nuevo tarda minutos en el terminal)."""
+    import pickle
+    from research.data import rates_path
+    path = rates_path(sym, "D1")
+    if not path.exists() or datetime.fromtimestamp(path.stat().st_mtime).date() != datetime.now().date():
+        return None
+    with open(path, "rb") as f:
+        return pickle.load(f)["rates"]
+
+
 def prepare(mt5) -> dict:
     included, excluded = {}, {}
     for category, symbols in CANDIDATOS.items():
@@ -54,7 +65,7 @@ def prepare(mt5) -> dict:
                 excluded[sym] = "no existe en el broker"
                 continue
             try:
-                df = download_rates(mt5, sym, "D1")
+                df = cached_today(sym) or download_rates(mt5, sym, "D1")
             except Exception as e:  # noqa: BLE001
                 excluded[sym] = f"sin historial D1: {e}"
                 continue
