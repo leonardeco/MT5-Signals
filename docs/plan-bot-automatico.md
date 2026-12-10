@@ -123,7 +123,7 @@ Criterios:
 
 ### Fase 2 · Avisos y control desde el móvil (1-2 sesiones)
 
-**Estado (10-dic-2026): construida.** Está en `alertas.py`, integrada en el motor y en el vigilante, con 38 tests. En vivo se comprobó que el motor arranca y funciona sin errores con los avisos activos; mientras no haya token, solo se escriben en el log. **Falta que crees el bot** con @BotFather y pongas `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `motor.env` (pasos en la [guía de uso](guia-de-uso.md#avisos-en-el-móvil-telegram)). Con eso se hace la prueba de punta a punta.
+**Estado (10-dic-2026): hecha y probada de punta a punta** con el bot @Lanxa_bot: llegan el mensaje de prueba y el aviso de arranque del motor, y `/estado`, `/pausar` y `/reanudar` responden desde el móvil. Está en `alertas.py`, integrada en el motor y en el vigilante, con 38 tests. La configuración vive en `motor.env` (fuera de git); pasos en la [guía de uso](guia-de-uso.md#avisos-en-el-móvil-telegram).
 
 De paso se corrigió un fallo de la fase 1: los tests de la API escribían el modo del copiloto en la base de datos real. Ahora `tests/conftest.py` aísla esos ajustes.
 
