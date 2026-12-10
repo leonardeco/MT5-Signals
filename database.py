@@ -73,6 +73,41 @@ class DailyRiskState(Base):
     locked = Column(Integer, default=0)
     lock_reason = Column(Text, default="")
 
+class EquitySample(Base):
+    """Balance y equidad de la cuenta cada pocos minutos: con ellos la app dibuja la curva (fase 8)."""
+    __tablename__ = "equity_samples"
+
+    ts = Column(DateTime, primary_key=True)  # UTC sin zona
+    balance = Column(Float)
+    equity = Column(Float)
+
+
+def add_equity_sample(balance: float, equity: float, ts: datetime | None = None, session_factory=None) -> bool:
+    try:
+        with (session_factory or SessionLocal)() as db:
+            ts = (ts or datetime.now(timezone.utc)).replace(tzinfo=None, microsecond=0)
+            if db.get(EquitySample, ts) is None:
+                db.add(EquitySample(ts=ts, balance=float(balance), equity=float(equity)))
+                db.commit()
+        return True
+    except Exception as e:
+        print(f"[Equidad] No se pudo guardar la muestra: {e}")
+        return False
+
+
+def recent_equity(hours: float, session_factory=None) -> list[dict]:
+    """Muestras de las últimas `hours` horas, de la más antigua a la más reciente (ts en UTC, ISO con +00:00)."""
+    try:
+        with (session_factory or SessionLocal)() as db:
+            since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=hours)
+            rows = db.query(EquitySample).filter(EquitySample.ts >= since).order_by(EquitySample.ts).all()
+            return [{"ts": r.ts.replace(tzinfo=timezone.utc).isoformat(timespec="seconds"),
+                     "balance": r.balance, "equity": r.equity} for r in rows]
+    except Exception as e:
+        print(f"[Equidad] No se pudieron leer las muestras: {e}")
+        return []
+
+
 class BotSetting(Base):
     """Estado del bot que debe sobrevivir a un reinicio (auto-trading, modo). Valor en JSON."""
     __tablename__ = "bot_settings"

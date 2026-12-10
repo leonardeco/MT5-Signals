@@ -611,3 +611,19 @@ button:active {
     flex: 1;
   }
 }
+.bot-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.bot-range {
+  margin-bottom: 0;
+  width: 100%;
+}
+.bot-range button {
+  flex: 1;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+}

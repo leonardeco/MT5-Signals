@@ -46,6 +46,8 @@ export async function ensureSchema(sql = db()) {
     open_time timestamptz, close_time timestamptz, updated_at timestamptz NOT NULL DEFAULT now())`;
   await sql`CREATE TABLE IF NOT EXISTS events (
     id bigserial PRIMARY KEY, ts timestamptz NOT NULL, text text NOT NULL, UNIQUE (ts, text))`;
+  await sql`CREATE TABLE IF NOT EXISTS equity_samples (
+    ts timestamptz PRIMARY KEY, balance double precision NOT NULL, equity double precision NOT NULL)`;
   await sql`CREATE TABLE IF NOT EXISTS forward_reports (generated timestamptz PRIMARY KEY, data jsonb NOT NULL)`;
   schemaReady = true;
 }

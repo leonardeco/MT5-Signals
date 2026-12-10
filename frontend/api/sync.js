@@ -42,10 +42,20 @@ export default async function handler(req, res) {
               ON CONFLICT (ts, text) DO NOTHING`;
   }
 
+  // Curva de equidad: una sola consulta por envío (el motor reenvía las últimas 36 h; lo repetido se ignora)
+  const equity = (Array.isArray(body.equity) ? body.equity : []).slice(0, 600)
+    .filter((e) => e && e.ts && Number.isFinite(e.balance) && Number.isFinite(e.equity));
+  if (equity.length) {
+    await sql`INSERT INTO equity_samples (ts, balance, equity)
+              SELECT x.ts, x.balance, x.equity FROM jsonb_to_recordset(${JSON.stringify(equity)}::jsonb)
+                AS x(ts timestamptz, balance double precision, equity double precision)
+              ON CONFLICT (ts) DO NOTHING`;
+  }
+
   if (body.forward?.generado) {
     await sql`INSERT INTO forward_reports (generated, data) VALUES (${body.forward.generado}, ${JSON.stringify(body.forward)}::jsonb)
               ON CONFLICT (generated) DO NOTHING`;
   }
 
-  return res.status(200).json({ ok: true, trades: trades.length, events: events.length });
+  return res.status(200).json({ ok: true, trades: trades.length, events: events.length, equity: equity.length });
 }

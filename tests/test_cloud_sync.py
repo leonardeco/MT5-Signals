@@ -145,3 +145,47 @@ def test_notifier_feeds_the_cloud_history():
     assert s.events[-1]["text"] == "⏸️ Bot EN PAUSA (web)"
     n.listener = lambda t: 1 / 0
     assert n.notify("otro aviso") is True     # un oyente roto no impide avisar
+
+
+# ---------------------------------------------------------------- curva de equidad
+
+def test_equity_samples_roundtrip_and_dedupe(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    import database
+    eng = create_engine(f"sqlite:///{tmp_path / 'e.db'}")
+    database.Base.metadata.create_all(bind=eng)
+    factory = sessionmaker(bind=eng)
+    now = datetime.now(timezone.utc)
+    for i, eq in enumerate((100000.0, 100050.5, 99980.25)):
+        assert database.add_equity_sample(100000.0, eq, now - timedelta(minutes=10 - 5 * i), factory)
+    assert database.add_equity_sample(100000.0, 1.0, now - timedelta(minutes=10), factory)   # mismo instante: se ignora
+    old = database.add_equity_sample(100000.0, 5.0, now - timedelta(hours=50), factory)
+    series = database.recent_equity(36, factory)
+    assert old and [p["equity"] for p in series] == [100000.0, 100050.5, 99980.25]    # 50 h atrás queda fuera
+    assert series[0]["ts"].endswith("+00:00") and series[0]["ts"] < series[-1]["ts"]
+
+
+def test_sample_equity_every_five_minutes_and_only_with_real_data(monkeypatch):
+    import main
+    saved = []
+    monkeypatch.setattr(main, "add_equity_sample", lambda b, e: saved.append((b, e)) or True)
+    monkeypatch.setattr(main, "_last_equity_sample", 0.0)
+    live = {"mt5_connected": True, "account": {"balance": 100000.0, "equity": 100020.5}}
+    monkeypatch.setattr(main, "latest_market", {**live, "mt5_connected": False})
+    assert not main.sample_equity(1_000.0)                      # sin MT5 no hay datos reales
+    monkeypatch.setattr(main, "latest_market", {**live, "account": {}})
+    assert not main.sample_equity(1_000.0)                      # cuenta vacía (arranque): no se guarda un 0
+    monkeypatch.setattr(main, "latest_market", live)
+    assert main.sample_equity(1_000.0) and saved == [(100000.0, 100020.5)]
+    assert not main.sample_equity(1_000.0 + main.EQUITY_SAMPLE_SECONDS - 1)
+    assert main.sample_equity(1_000.0 + main.EQUITY_SAMPLE_SECONDS) and len(saved) == 2
+
+
+def test_cloud_payload_carries_the_equity_series(monkeypatch):
+    import main
+    monkeypatch.setattr(main, "recent_equity", lambda hours: [{"ts": "2026-12-10T18:00:00+00:00", "balance": 1.0, "equity": 2.0}])
+    monkeypatch.setattr(main, "latest_market", {"strategies": {}})
+    payload = main.build_cloud_payload()
+    assert payload["equity"] == [{"ts": "2026-12-10T18:00:00+00:00", "balance": 1.0, "equity": 2.0}]

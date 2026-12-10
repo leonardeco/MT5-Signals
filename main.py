@@ -42,7 +42,8 @@ from execution import close_position, send_market_order
 from quant_bot_copilot import QuantBotCopilot
 from database import (
     init_db, SessionLocal, TradeRecord, KillSwitchEvent,
-    log_strong_signal_if_new, sync_open_trades_with_mt5_history, load_setting, save_setting
+    log_strong_signal_if_new, sync_open_trades_with_mt5_history, load_setting, save_setting,
+    add_equity_sample, recent_equity
 )
 
 WATCHLIST = ["XAUUSD", "EURUSD", "GBPUSD", "US100", "USDJPY"]
@@ -72,6 +73,9 @@ strategy_stages: dict = estrategias.normalize(None)
 _strategy_live: dict = {}   # estrategia -> estadísticas en vivo desde que entró en su etapa (se recalcula cada minuto)
 RULES_CHECK_SECONDS = 6 * 3600
 _last_periodic_check = 0.0
+EQUITY_SAMPLE_SECONDS = 300
+EQUITY_SENT_HOURS = 36   # se reenvían las últimas 36 h en cada sincronización: el «upsert» las ignora si ya están
+_last_equity_sample = 0.0
 _last_rules_check = 0.0
 backtest_results = backtest.load_results()
 backtest_running = False
@@ -206,6 +210,7 @@ def periodic_checks(now: float) -> None:
     """Cada minuto, desde el escáner: calendario de noticias, reglas congeladas y resumen diario."""
     global _calendar_ok, _last_rules_check
     check_degradation()
+    sample_equity(now)
     ok, msg = env_filter.calendar_status()
     if _calendar_ok is not None and ok != _calendar_ok:
         notifier.notify("🗞️ Calendario de noticias recuperado: vuelven a permitirse entradas." if ok else
@@ -268,13 +273,25 @@ def run_weekly_forward(now_local: datetime) -> None:
         backtest_running = False
 
 
+def sample_equity(now: float) -> bool:
+    """Guarda balance y equidad cada 5 min (solo con MT5 conectado y datos reales de la cuenta)."""
+    global _last_equity_sample
+    if now - _last_equity_sample < EQUITY_SAMPLE_SECONDS:
+        return False
+    acc = latest_market.get("account") or {}
+    if not latest_market.get("mt5_connected") or not acc.get("equity") or not acc.get("balance"):
+        return False
+    _last_equity_sample = now
+    return add_equity_sample(acc["balance"], acc["equity"])
+
+
 def build_cloud_payload() -> dict:
     """Se ejecuta en el hilo de la nube: lee la última foto (nunca llama a MT5) y la bitácora."""
     with SessionLocal() as db:
         rows = db.query(TradeRecord).order_by(TradeRecord.id.desc()).limit(cloud_sync.TRADES_SENT).all()
         trades = [cloud_sync.trade_payload(t) for t in rows]
     return {"status": cloud_sync.status_payload(latest_market, latest_market.get("strategies") or {}),
-            "trades": trades, "forward": forward.load_results()}
+            "trades": trades, "forward": forward.load_results(), "equity": recent_equity(EQUITY_SENT_HOURS)}
 
 
 def cloud_tick(now: float) -> None:

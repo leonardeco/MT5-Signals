@@ -36,6 +36,11 @@ export default async function handler(req, res) {
   const trades = await sql`SELECT * FROM trades ORDER BY COALESCE(close_time, open_time) DESC NULLS LAST LIMIT 300`;
   const events = await sql`SELECT ts, text FROM events ORDER BY ts DESC LIMIT 40`;
   const [forward] = await sql`SELECT data FROM forward_reports ORDER BY generated DESC LIMIT 1`;
+  // Curva: una muestra por cada 30 minutos (la última del tramo) de los últimos 31 días, como mucho ~1 500 puntos
+  const equity = await sql`SELECT DISTINCT ON (bucket) bucket AS t, balance, equity FROM (
+      SELECT date_bin('30 minutes', ts, TIMESTAMPTZ '2026-01-01') AS bucket, ts, balance, equity
+      FROM equity_samples WHERE ts > now() - interval '31 days') x
+    ORDER BY bucket, ts DESC`;
 
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({
@@ -45,5 +50,6 @@ export default async function handler(req, res) {
     stats: stats(trades),
     events,
     forward: forward?.data ?? null,
+    equity,
   });
 }

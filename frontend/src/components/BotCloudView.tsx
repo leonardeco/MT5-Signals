@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Bell, Bot, FlaskConical, Layers, Loader2, Pause, Play, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
+import { Activity, Bell, Bot, FlaskConical, Layers, Loader2, LineChart, Pause, Play, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
 import { getViewToken, setViewToken } from '../api';
 
 // Vista «Bot» de la app publicada (fase 8): lee la copia en la nube (Neon vía /api/bot), así que funciona aunque
@@ -22,7 +22,9 @@ interface CloudStatus {
 interface CloudTrade { ticket: number; symbol: string; direction: string; strategy: string; leg?: string;
   status: string; profit?: number | null; r_multiple?: number | null; open_time?: string; close_time?: string | null }
 interface StrategyStats { n: number; avg_r: number | null; win_rate: number | null; total_r: number }
+interface EquityPoint { t: string; balance: number; equity: number }
 interface BotResponse {
+  equity?: EquityPoint[];
   status: CloudStatus | null; synced_at: string | null; trades: CloudTrade[];
   stats: Record<string, StrategyStats>; events: { ts: string; text: string }[];
   forward: { MOTOR?: { n: number; avg_r?: number; t_stat?: number }; 'H-B'?: { n: number; avg_r?: number; t_stat?: number } } | null;
@@ -49,6 +51,84 @@ function ago(iso?: string | null): { minutes: number; text: string } {
   if (minutes < 48 * 60) return { minutes, text: `hace ${Math.round(minutes / 60)} h` };
   return { minutes, text: `hace ${Math.round(minutes / 1440)} días` };
 }
+
+const RANGES = [
+  { key: '1d', label: '24 h', hours: 24 },
+  { key: '7d', label: '7 días', hours: 24 * 7 },
+  { key: '30d', label: '30 días', hours: 24 * 30 },
+] as const;
+
+/** Puntos del periodo y su resultado. Sin datos de todo el periodo (el bot es nuevo) se usa lo que haya y se dice. */
+function equityWindow(points: EquityPoint[], hours: number, now = Date.now()) {
+  const from = now - hours * 3600_000;
+  const inRange = points.filter((p) => new Date(p.t).getTime() >= from);
+  if (inRange.length < 2) return { points: inRange, change: null as number | null, pct: null as number | null, partial: false };
+  const first = inRange[0];
+  const last = inRange[inRange.length - 1];
+  const change = last.equity - first.equity;
+  // «desde que hay datos»: el primer punto está claramente después del inicio del periodo
+  const partial = new Date(first.t).getTime() - from > Math.max(3600_000, hours * 3600_000 * 0.1);
+  return { points: inRange, change, pct: first.equity ? (100 * change) / first.equity : null, partial };
+}
+
+const EquityChart: React.FC<{ points: EquityPoint[]; color: string }> = ({ points, color }) => {
+  const W = 320;
+  const H = 130;
+  const PAD = 6;
+  const values = points.map((p) => p.equity);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || Math.max(Math.abs(hi) * 0.0005, 1);
+  const t0 = new Date(points[0].t).getTime();
+  const t1 = new Date(points[points.length - 1].t).getTime();
+  const x = (t: string) => PAD + ((new Date(t).getTime() - t0) / (t1 - t0 || 1)) * (W - 2 * PAD);
+  const y = (v: number) => H - PAD - ((v - (lo - span * 0.1)) / (span * 1.2)) * (H - 2 * PAD);
+  const line = points.map((p) => `${x(p.t).toFixed(1)},${y(p.equity).toFixed(1)}`).join(' ');
+  const area = `${line} ${x(points[points.length - 1].t).toFixed(1)},${H - PAD} ${x(points[0].t).toFixed(1)},${H - PAD}`;
+  const base = y(points[0].equity);
+  const last = points[points.length - 1];
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="bot-chart" role="img" aria-label="Curva de equidad">
+      <line x1={PAD} x2={W - PAD} y1={base} y2={base} stroke="rgba(148,163,184,0.45)" strokeDasharray="4 4" />
+      <polygon points={area} fill={color} opacity="0.14" />
+      <polyline points={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={x(last.t)} cy={y(last.equity)} r="3.5" fill={color} />
+    </svg>
+  );
+};
+
+const EquityCard: React.FC<{ points: EquityPoint[] }> = ({ points }) => {
+  const [range, setRange] = useState<(typeof RANGES)[number]['key']>('7d');
+  const cfg = RANGES.find((r) => r.key === range)!;
+  const win = equityWindow(points, cfg.hours);
+  const color = (win.change ?? 0) < 0 ? '#ef4444' : '#10b981';
+  return (
+    <Card title="Cómo va la cuenta" icon={<LineChart size={17} color="#38bdf8" />}>
+      <div className="bot-tabs bot-range" role="tablist">
+        {RANGES.map((r) => (
+          <button key={r.key} className={r.key === range ? 'active' : ''} onClick={() => setRange(r.key)}>{r.label}</button>
+        ))}
+      </div>
+      {win.change == null ? (
+        <div className="bot-muted">Aún no hay suficientes datos de la cuenta para dibujar la curva: el bot guarda un punto cada 5 minutos y los sube cada 15.</div>
+      ) : (
+        <>
+          <div className="bot-row" style={{ alignItems: 'baseline' }}>
+            <b style={{ fontSize: '1.5rem', color }}>{win.change >= 0 ? '+' : ''}{money(win.change)}</b>
+            <b style={{ color }}>{win.pct != null ? `${win.pct >= 0 ? '+' : ''}${win.pct.toFixed(2)} %` : ''}</b>
+          </div>
+          <div className="bot-muted">
+            {win.change === 0 ? 'Sin cambios: ' : win.change > 0 ? 'Ganando: ' : 'Perdiendo: '}
+            equidad de {money(win.points[0].equity)} a {money(win.points[win.points.length - 1].equity)}
+            {win.partial && <> · solo desde {when(win.points[0].t)} (el bot es nuevo)</>}
+          </div>
+          <EquityChart points={win.points} color={color} />
+          <div className="bot-muted">La línea punteada es el punto de partida del periodo. Es una cuenta demo: el resultado no es dinero real.</div>
+        </>
+      )}
+    </Card>
+  );
+};
 
 const Card: React.FC<{ title: string; icon: React.ReactNode; children: React.ReactNode }> = ({ title, icon, children }) => (
   <section className="glass-panel bot-card">
@@ -181,6 +261,8 @@ export const BotCloudView: React.FC<{ onMessage: (msg: string) => void }> = ({ o
           {pending && <div className="bot-muted">Orden pendiente: {pending}. El PC la aplica en menos de un minuto si está encendido.</div>}
         </Card>
       )}
+
+      {data && <EquityCard points={data.equity ?? []} />}
 
       {st && Object.keys(st.strategies).length > 0 && (
         <Card title="Estrategias" icon={<Layers size={17} color="#38bdf8" />}>
