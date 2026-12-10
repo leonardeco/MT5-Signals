@@ -72,3 +72,52 @@ def test_single_min_lot_keeps_stop_before_tp1(monkeypatch):
     p = SimpleNamespace(ticket=901, type=0, symbol="EURUSD", volume=0.01, price_open=1.1000,
                         price_current=1.1030, sl=1.0950, tp=1.1200)
     assert run(monkeypatch, [p], {901: {"leg": "UNICA", "tp1": 1.1060, "volume_initial": 0.01}}) == []
+
+
+def test_default_mode_is_paridad_55_and_legacy_institutional_migrates_once():
+    import main
+    cop = QuantBotCopilot()
+    assert cop.mode == "PARIDAD"
+    sig55 = cop.enrich_signal_with_bot_telemetry(
+        {"symbol": "EURUSD", "direction": "BUY", "score": 55, "reasons": [], "pillars": {"smc_liquidity": 0}}, None
+    )
+    assert sig55["bot_approved"] is True
+    cop.set_mode("INSTITUTIONAL")
+    sig60 = cop.enrich_signal_with_bot_telemetry(
+        {"symbol": "EURUSD", "direction": "BUY", "score": 60, "reasons": [], "pillars": {"smc_liquidity": 0}}, None
+    )
+    assert sig60["bot_approved"] is False
+
+    assert main.resolve_startup_mode(None, False) == ("PARIDAD", True)
+    assert main.resolve_startup_mode("INSTITUTIONAL", False) == ("PARIDAD", True)
+    assert main.resolve_startup_mode("SNIPER", False) == ("SNIPER", True)
+    assert main.resolve_startup_mode("INSTITUTIONAL", True) == ("INSTITUTIONAL", False)
+
+
+def test_motor_legs_close_by_time_at_8_hours_and_hb_is_never_touched(monkeypatch):
+    t_open = 1_700_000_000
+    p_before = SimpleNamespace(ticket=701, type=0, symbol="EURUSD", volume=0.05, price_open=1.1000,
+                               price_current=1.1010, sl=1.0950, tp=1.1200, time=t_open)
+    p_due_tp1 = SimpleNamespace(ticket=702, type=0, symbol="EURUSD", volume=0.05, price_open=1.1000,
+                                price_current=1.1010, sl=1.0950, tp=1.1050, time=t_open)
+    p_hb = SimpleNamespace(ticket=703, type=0, symbol="EURUSD", volume=0.10, price_open=1.1000,
+                           price_current=1.1010, sl=1.0500, tp=0.0, time=t_open - 10 * 86400, comment="H-B 2026-12-01")
+
+    fake = FakeMT5([p_before])
+    fake.symbol_info_tick = lambda s: SimpleNamespace(bid=1.1010, ask=1.1011, time=t_open + quant_bot_copilot.MAX_HOLD_SECONDS - 1)
+    monkeypatch.setattr(quant_bot_copilot, "mt5", fake)
+    closed = []
+    res = QuantBotCopilot().manage_smart_trailing_and_partials(
+        7, None, {701: {"leg": "TP2", "group_id": 700}}, close_fn=lambda p, c: (closed.append(p.ticket) or True, None)
+    )
+    assert res == [] and closed == []
+
+    fake_due = FakeMT5([p_due_tp1, p_hb])
+    fake_due.symbol_info_tick = lambda s: SimpleNamespace(bid=1.1010, ask=1.1011, time=t_open + quant_bot_copilot.MAX_HOLD_SECONDS)
+    monkeypatch.setattr(quant_bot_copilot, "mt5", fake_due)
+    res_due = QuantBotCopilot().manage_smart_trailing_and_partials(
+        7, None, {702: {"leg": "TP1", "group_id": 702}, 703: {"leg": "HB"}},
+        close_fn=lambda p, c: (closed.append((p.ticket, c)) or SimpleNamespace(price=1.1010), None),
+    )
+    assert res_due == [(702, "EURUSD")]
+    assert closed == [(702, "Bot Cierre 8h TIEMPO")]

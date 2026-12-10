@@ -77,7 +77,7 @@ stateDiagram-v2
 | `main.py` | API, escáner, control de origen, auto-trading y lote limitado por riesgo |
 | `signal_engine.py` | Resolución de símbolos del broker, score de confluencia y lote al 1 % |
 | `setups.py` | Planes de zona y gatillo, SL por estructura y TP por niveles |
-| `quant_bot_copilot.py` | Modos de score mínimo (SNIPER 85, INSTITUTIONAL 75, DYNAMIC 65), bitácora, breakeven y parciales |
+| `quant_bot_copilot.py` | Modos de score mínimo (PARIDAD 55, DYNAMIC 65, INSTITUTIONAL 75, SNIPER 85), bitácora, breakeven, parciales y cierre a las 8 h |
 | `news_filter.py` | Sesión, calendario de alto impacto (con caché en disco) y exposición por divisa |
 | `risk_guardian.py` | Kill switch diario persistente y cierre de emergencia por `MAGIC_NUMBER` |
 | `execution.py` | Validación de niveles, modos de llenado, reintentos con tick nuevo y órdenes divididas |

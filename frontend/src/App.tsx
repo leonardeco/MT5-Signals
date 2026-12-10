@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import type { MarketUpdate, MarketVerdict, TradingSignal } from './types';
+import type { BotMode, MarketUpdate, MarketVerdict, TradingSignal } from './types';
 import { Header } from './components/Header';
 import { LightweightChart } from './components/LightweightChart';
 import { SignalsPanel } from './components/SignalsPanel';
@@ -50,7 +50,7 @@ const EMPTY_MARKET: MarketUpdate = {
   },
   autotrading: false,
   bot_logs: [],
-  bot_mode: 'INSTITUTIONAL',
+  bot_mode: 'PARIDAD',
   signals: [],
   positions: [],
 };
@@ -196,7 +196,7 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleChangeBotMode = async (mode: 'SNIPER' | 'INSTITUTIONAL' | 'DYNAMIC') => {
+  const handleChangeBotMode = async (mode: BotMode) => {
     try {
       await postAction('/bot/mode', { mode });
       showToast(`⚙️ Modo del Copilot cambiado a ${mode}`);

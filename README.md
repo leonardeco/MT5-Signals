@@ -81,7 +81,7 @@ flowchart LR
         BLOB[("Blob<br/>foto en vivo · órdenes")]
     end
     M -- "historial (si cambia, o cada 15 min)" --> API --> NEON
-    M -- "foto cada 5 s" --> BLOB
+    M -- "foto si cambia (sesión activa)" --> BLOB
     API -. "pausar / reanudar" .-> M
     APP --> API
     M & VIG --> TG["📱 Telegram"]

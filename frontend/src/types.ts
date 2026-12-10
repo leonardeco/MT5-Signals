@@ -186,6 +186,8 @@ export interface TradeHistoryItem {
   slippage_px?: number | null;
 }
 
+export type BotMode = 'PARIDAD' | 'DYNAMIC' | 'INSTITUTIONAL' | 'SNIPER';
+
 export interface MarketUpdate {
   type: string;
   mt5_connected?: boolean;
@@ -194,7 +196,7 @@ export interface MarketUpdate {
   risk: RiskStatus;
   autotrading: boolean;
   bot_logs: BotLog[];
-  bot_mode: 'SNIPER' | 'INSTITUTIONAL' | 'DYNAMIC';
+  bot_mode: BotMode;
   signals: TradingSignal[];
   positions: Position[];
   verdict?: MarketVerdict;

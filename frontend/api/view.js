@@ -1,31 +1,15 @@
-import crypto from 'node:crypto';
 import { get, put } from '@vercel/blob';
+import { isMotor, isViewer } from './_lib.js';
 
 const PATH = 'mt5-market.json';
 const MAX_BYTES = 500_000;
 
-function presented(req) {
-  const raw = req.headers.authorization || req.headers.Authorization || '';
-  return raw.startsWith('Bearer ') ? raw.slice('Bearer '.length).trim() : '';
-}
-
-function authorized(req) {
-  const expected = (process.env.VIEW_TOKEN || '').trim();
-  const got = presented(req);
-  if (!expected || !got) return false;
-  const a = Buffer.from(got);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
-}
-
 export default async function handler(req, res) {
-  if (!authorized(req)) {
-    res.status(401).json({ detail: 'Clave incorrecta' });
-    return;
-  }
-
   if (req.method === 'GET') {
+    if (!isViewer(req)) {
+      res.status(401).json({ detail: 'Clave incorrecta' });
+      return;
+    }
     try {
       const result = await get(PATH, { access: 'private', useCache: false });
       if (!result?.stream) {
@@ -45,6 +29,11 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
+    // Solo el motor (MT5_SYNC_TOKEN) puede escribir; la clave del celular (VIEW_TOKEN) es estrictamente de lectura
+    if (!isMotor(req)) {
+      res.status(401).json({ detail: 'Clave del motor incorrecta' });
+      return;
+    }
     const body = typeof req.body === 'string'
       ? req.body
       : Buffer.isBuffer(req.body)

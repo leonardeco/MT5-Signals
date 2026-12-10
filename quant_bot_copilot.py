@@ -3,16 +3,36 @@ import math
 import MetaTrader5 as mt5
 import pandas as pd
 
+# 96 velas M5 = 8 horas: misma salida por tiempo que backtest.MAX_HOLD_M5 y forward.py
+MAX_HOLD_SECONDS = 8 * 3600
+
+
+def position_age_seconds(pos, tick, meta: dict | None = None, now: float | None = None) -> float | None:
+    """Antigüedad de una posición en segundos.
+
+    Compara `tick.time - pos.time` (ambos en la hora del servidor de MT5, sin error de huso horario); si faltan
+    (p. ej. simuladores o sin tick), usa `now - open_ts` en UTC como respaldo.
+    """
+    pos_time = getattr(pos, "time", None)
+    tick_time = getattr(tick, "time", None)
+    if isinstance(pos_time, (int, float)) and pos_time > 0 and isinstance(tick_time, (int, float)) and tick_time > 0:
+        return max(0.0, float(tick_time) - float(pos_time))
+    open_ts = (meta or {}).get("open_ts")
+    if isinstance(open_ts, (int, float)) and open_ts > 0 and isinstance(now, (int, float)):
+        return max(0.0, float(now) - float(open_ts))
+    return None
+
+
 class QuantBotCopilot:
     def __init__(self):
-        self.mode = "INSTITUTIONAL"
-        self.min_score_map = {"SNIPER": 85, "INSTITUTIONAL": 75, "DYNAMIC": 65}
+        self.mode = "PARIDAD"
+        self.min_score_map = {"PARIDAD": 55, "DYNAMIC": 65, "INSTITUTIONAL": 75, "SNIPER": 85}
         self.auto_partial_done = set()
         self.activity_logs = []
         # Último aviso de señal por símbolo: con dos señales aprobadas a la vez, el log alternaba A, B, A, B...
         # en cada escaneo (1,5 s) y en medio minuto expulsaba de la bitácora las ejecuciones y alertas reales
         self._signal_log_keys: dict[str, tuple] = {}
-        self.log_event("🤖 QuantBot Copilot iniciado (Modo INSTITUTIONAL).", "INFO")
+        self.log_event("🤖 QuantBot Copilot iniciado (Modo PARIDAD · Score >= 55).", "INFO")
 
     def log_event(self, message: str, level: str = "INFO"):
         now_str = datetime.now().strftime("%H:%M:%S")
@@ -26,7 +46,7 @@ class QuantBotCopilot:
         if mode_up in self.min_score_map:
             self.mode = mode_up
             self.log_event(f"⚙️ Modo cambiado a {self.mode} (Score >= {self.min_score_map[self.mode]})", "SYSTEM")
-        return {"mode": self.mode, "min_score": self.min_score_map.get(self.mode, 75)}
+        return {"mode": self.mode, "min_score": self.min_score_map.get(self.mode, 55)}
 
     @staticmethod
     def detect_smc_fvg(df: pd.DataFrame) -> dict:
@@ -55,7 +75,7 @@ class QuantBotCopilot:
         sig["score"] = min(100, sig["score"] + bonus)
         if bonus and "pillars" in sig:
             sig["pillars"]["smc_liquidity"] = min(25, sig["pillars"]["smc_liquidity"] + bonus)
-        min_required = self.min_score_map.get(self.mode, 75)
+        min_required = self.min_score_map.get(self.mode, 55)
         sig["bot_approved"] = bool(sig["direction"] != "NEUTRAL" and sig["score"] >= min_required)
         sig["quality"] = "STRONG" if sig["score"] >= 75 else ("MODERATE" if sig["score"] >= 60 else "WAIT")
         key = (sig["direction"], sig.get("origin_bar_close"), sig.get("state")) if sig["bot_approved"] else None
@@ -65,15 +85,17 @@ class QuantBotCopilot:
         self._signal_log_keys[sig["symbol"]] = key
         return sig
 
-    def manage_smart_trailing_and_partials(self, magic_number: int, get_filling_mode_fn, trade_meta: dict | None = None):
-        """trade_meta: ticket -> {"risk", "tp1", "volume_initial"} desde la bitácora.
+    def manage_smart_trailing_and_partials(self, magic_number: int, get_filling_mode_fn, trade_meta: dict | None = None,
+                                           now: float | None = None, close_fn=None) -> list[tuple[int, str]]:
+        """trade_meta: ticket -> {"risk", "tp1", "volume_initial", "open_ts"} desde la bitácora.
 
-        Con TP1 (plan nuevo): cierra 50% en TP1 y mueve el stop a breakeven, igual que el backtest.
+        Con TP1 (plan nuevo): cierra 50% en TP1, mueve el stop a breakeven y cierra por tiempo a las 8 h, igual que el backtest.
         Sin TP1 (operaciones antiguas): parcial en +1.5R y trailing por ATR.
         """
+        closed_by_time: list[tuple[int, str]] = []
         positions = mt5.positions_get(magic=magic_number)
         if not positions:
-            return
+            return closed_by_time
         open_tickets = {p.ticket for p in positions}
         for pos in positions:
             if pos.sl == 0.0:
@@ -81,13 +103,19 @@ class QuantBotCopilot:
             meta = (trade_meta or {}).get(pos.ticket, {})
             if meta.get("leg") == "HB" or str(getattr(pos, "comment", "")).startswith("H-B"):
                 continue  # H-B sale por tiempo (21 sesiones): sin parciales, trailing ni breakeven
+            tick = mt5.symbol_info_tick(pos.symbol)
+            age = position_age_seconds(pos, tick, meta, now)
+            if age is not None and age >= MAX_HOLD_SECONDS:
+                if self._close_by_time(pos, tick, magic_number, get_filling_mode_fn, close_fn):
+                    open_tickets.discard(pos.ticket)
+                    closed_by_time.append((pos.ticket, pos.symbol))
+                continue
             if meta.get("leg") == "TP1":
                 continue  # su TP la cierra el broker
             if meta.get("leg") == "TP2":
                 self._breakeven_after_tp1_leg(pos, meta, open_tickets)
                 continue
             sym = mt5.symbol_info(pos.symbol)
-            tick = mt5.symbol_info_tick(pos.symbol)
             if not sym or not tick:
                 continue
             # Las velas solo hacen falta para el ATR del trailing: sin ellas, el parcial y el breakeven en TP1
@@ -147,6 +175,35 @@ class QuantBotCopilot:
                         "sl": proposed_sl,
                         "tp": pos.tp
                     })
+        return closed_by_time
+
+    def _close_by_time(self, pos, tick, magic_number: int, get_filling_mode_fn, close_fn=None) -> bool:
+        """Cierra una pata intradía que cumplió 8 horas abierta (paridad con outcome='TIEMPO' de backtest.py)."""
+        if callable(close_fn):
+            res, _ = close_fn(pos, "Bot Cierre 8h TIEMPO")
+            ok = res is not None
+        else:
+            if not tick:
+                return False
+            is_buy = pos.type == mt5.POSITION_TYPE_BUY
+            filling = get_filling_mode_fn(pos.symbol) if callable(get_filling_mode_fn) else getattr(mt5, "ORDER_FILLING_IOC", 1)
+            res = mt5.order_send({
+                "action": getattr(mt5, "TRADE_ACTION_DEAL", 1),
+                "position": pos.ticket,
+                "symbol": pos.symbol,
+                "volume": pos.volume,
+                "type": getattr(mt5, "ORDER_TYPE_SELL", 1) if is_buy else getattr(mt5, "ORDER_TYPE_BUY", 0),
+                "price": tick.bid if is_buy else tick.ask,
+                "deviation": 30,
+                "magic": magic_number,
+                "comment": "Bot Cierre 8h TIEMPO",
+                "type_time": getattr(mt5, "ORDER_TIME_GTC", 0),
+                "type_filling": filling,
+            })
+            ok = bool(res and res.retcode == mt5.TRADE_RETCODE_DONE)
+        if ok:
+            self.log_event(f"⏱️ #{pos.ticket} ({pos.symbol}): cerrada por tiempo a las 8 h (paridad con backtest)", "INFO")
+        return ok
 
     def _breakeven_after_tp1_leg(self, pos, meta: dict, open_tickets: set) -> bool:
         """Pata TP2 de una orden dividida: cuando la pata TP1 ya no está abierta y la posición va en

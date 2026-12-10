@@ -50,6 +50,7 @@ export default async function handler(req, res) {
               SELECT x.ts, x.balance, x.equity FROM jsonb_to_recordset(${JSON.stringify(equity)}::jsonb)
                 AS x(ts timestamptz, balance double precision, equity double precision)
               ON CONFLICT (ts) DO NOTHING`;
+    await sql`DELETE FROM equity_samples WHERE ts < now() - interval '90 days'`;
   }
 
   if (body.forward?.generado) {

@@ -1,6 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import math
 import os
 import signal
@@ -81,7 +81,7 @@ backtest_results = backtest.load_results()
 backtest_running = False
 auto_trade_cooldown: dict[str, float] = {}
 latest_market: dict = {}
-view_publisher = view_relay.ViewPublisher()
+view_publisher = view_relay.from_env()
 
 engine = QuantSignalEngine(risk_percent=1.0)
 kill_switch = DailyKillSwitch(max_daily_loss_pct=3.0, magic=MAGIC_NUMBER)
@@ -785,10 +785,17 @@ async def market_scanner_loop():
                                 "volume_initial": t.volume_initial,
                                 "leg": t.leg,
                                 "group_id": t.group_id,
+                                "open_ts": t.open_time.replace(tzinfo=timezone.utc).timestamp() if t.open_time else None,
                             }
                             for t in db.query(TradeRecord).filter(TradeRecord.status == "OPEN").all()
                         }
-                        bot_copilot.manage_smart_trailing_and_partials(MAGIC_NUMBER, get_filling_mode, trade_meta)
+                        time_closed = bot_copilot.manage_smart_trailing_and_partials(
+                            MAGIC_NUMBER, get_filling_mode, trade_meta, now=now_ts, close_fn=close_position
+                        )
+                        for ticket_closed, sym_closed in (time_closed or []):
+                            notifier.notify(
+                                f"⏱️ #{ticket_closed} ({sym_closed}): cerrada por tiempo a las 8 h (paridad con backtest)."
+                            )
                 else:
                     # Update simulated positions prices and trailing in demo
                     for pos in simulated_positions:
@@ -955,17 +962,19 @@ async def market_scanner_loop():
                 _last_periodic_check = time.time()
                 periodic_checks(_last_periodic_check)
             now = time.time()
-            if view_publisher.due(now):
+            if view_publisher.should_publish(latest_market, now):
                 view_publisher.mark_started(now)
                 snapshot = dict(latest_market)
 
-                async def send_view(payload=snapshot):
+                async def send_view(payload=snapshot, ts=now):
+                    ok = False
                     try:
                         await asyncio.to_thread(view_publisher.publish, payload)
+                        ok = True
                     except Exception as err:
                         print(f"[Vista] No se pudo publicar la lectura del celular: {err}")
                     finally:
-                        view_publisher.finish()
+                        view_publisher.finish(payload if ok else None, ts)
 
                 asyncio.create_task(send_view())
         except Exception as e:
@@ -983,6 +992,14 @@ async def market_scanner_loop():
 
         await asyncio.sleep(1.5)
 
+def resolve_startup_mode(saved_mode: Optional[str], parity_migrated: bool) -> tuple[str, bool]:
+    """Migra una sola vez el antiguo modo por defecto (INSTITUTIONAL, 75+) a PARIDAD (55+, igual que forward.py).
+    Si el dueño elige otro modo manualmente después, su elección se conserva en futuros reinicios."""
+    if not parity_migrated:
+        return ("PARIDAD" if saved_mode in (None, "INSTITUTIONAL") else saved_mode), True
+    return saved_mode or "PARIDAD", False
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _instance_lock, auto_trading_enabled, bot_paused
@@ -997,9 +1014,13 @@ async def lifespan(app: FastAPI):
     auto_trading_enabled = bool(load_setting("autotrading", False))
     bot_paused = bool(load_setting("paused", False))
     strategy_stages.update(estrategias.normalize(load_setting("etapas")))
-    saved_mode = load_setting("bot_mode")
-    if saved_mode:
-        bot_copilot.set_mode(saved_mode)
+    startup_mode, needs_migration_save = resolve_startup_mode(
+        load_setting("bot_mode"), bool(load_setting("paridad_55_aplicada", False))
+    )
+    if needs_migration_save:
+        save_setting("bot_mode", startup_mode)
+        save_setting("paridad_55_aplicada", True)
+    bot_copilot.set_mode(startup_mode)
     if auto_trading_enabled:
         bot_copilot.log_event("🤖 Auto-Trading recuperado ACTIVADO tras el reinicio.", "SYSTEM")
     mt5_ok = mt5_initialize()

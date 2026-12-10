@@ -1,15 +1,15 @@
 import React from 'react';
-import type { TradingSignal, BotLog } from '../types';
+import type { BotMode, TradingSignal, BotLog } from '../types';
 import { Bot, Terminal, Shield, Clock, Globe } from 'lucide-react';
 
-// Igual que min_score_map en quant_bot_copilot.py
-const MODE_MIN_SCORE = { SNIPER: 85, INSTITUTIONAL: 75, DYNAMIC: 65 } as const;
+// Igual que min_score_map en quant_bot_copilot.py (PARIDAD = 55, mismo umbral que backtest.py y forward.py)
+const MODE_MIN_SCORE: Record<BotMode, number> = { PARIDAD: 55, DYNAMIC: 65, INSTITUTIONAL: 75, SNIPER: 85 };
 
 interface BotCopilotProps {
   selectedSignal?: TradingSignal;
-  botMode: 'SNIPER' | 'INSTITUTIONAL' | 'DYNAMIC';
+  botMode: BotMode;
   botLogs: BotLog[];
-  onChangeMode: (mode: 'SNIPER' | 'INSTITUTIONAL' | 'DYNAMIC') => void;
+  onChangeMode: (mode: BotMode) => void;
 }
 
 export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
@@ -50,12 +50,14 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
         </div>
 
         {/* Mode Selector */}
-        <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-inset)', padding: '3px', borderRadius: '8px' }}>
-          {(['SNIPER', 'INSTITUTIONAL', 'DYNAMIC'] as const).map((mode) => (
+        <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-inset)', padding: '3px', borderRadius: '8px', flexWrap: 'wrap' }}>
+          {(['PARIDAD', 'DYNAMIC', 'INSTITUTIONAL', 'SNIPER'] as const).map((mode) => (
             <button
               key={mode}
               onClick={() => onChangeMode(mode)}
-              title={`Score mínimo ${MODE_MIN_SCORE[mode]}. Solo filtra cantidad: en el backtest un score más alto no dio mejores resultados.`}
+              title={mode === 'PARIDAD'
+                ? 'Score mínimo 55: mismo umbral que el backtest y la prueba a futuro (paridad exacta en ENSAYO_DEMO).'
+                : `Score mínimo ${MODE_MIN_SCORE[mode]}. Solo filtra cantidad: en el backtest un score más alto no dio mejores resultados.`}
               style={{
                 padding: '4px 8px',
                 borderRadius: '6px',
