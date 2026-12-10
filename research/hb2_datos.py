@@ -65,7 +65,9 @@ def prepare(mt5) -> dict:
                 excluded[sym] = "no existe en el broker"
                 continue
             try:
-                df = cached_today(sym) or download_rates(mt5, sym, "D1")
+                df = cached_today(sym)  # sin «or»: un DataFrame no tiene valor de verdad
+                if df is None:
+                    df = download_rates(mt5, sym, "D1")
             except Exception as e:  # noqa: BLE001
                 excluded[sym] = f"sin historial D1: {e}"
                 continue

@@ -1,4 +1,194 @@
 {
   "nota": "Sobrescribe costs.DEFAULT_COSTS por símbolo (unidades de precio por operación completa). Si operas con otro broker, mide su spread (python -m research.data spreads 2) y pon aquí su comisión por lote.",
-  "simbolos": {}
+  "simbolos": {
+    "AUDJPY": {
+      "spread_extra_px": 0.009000000000000341,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "CHFJPY": {
+      "spread_extra_px": 0.012000000000014666,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "EURAUD": {
+      "spread_extra_px": 8.999999999992347e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "EURCAD": {
+      "spread_extra_px": 7.500000000049134e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "GBPCHF": {
+      "spread_extra_px": 8.999999999992347e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "AUDNZD": {
+      "spread_extra_px": 7.500000000015827e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "CADJPY": {
+      "spread_extra_px": 0.013500000000000512,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "XAGUSD": {
+      "spread_extra_px": 0.009000000000000341,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 5000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "XPTUSD": {
+      "spread_extra_px": 0.7200000000000273,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 1.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "XPDUSD": {
+      "spread_extra_px": 1.1399999999999864,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 1.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "US500": {
+      "spread_extra_px": 0.75,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 1.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "US30": {
+      "spread_extra_px": 1.7999999999956344,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 1.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "US2000": {
+      "spread_extra_px": 7.649999999999864,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 1.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "DE40": {
+      "spread_extra_px": 0.75,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 1.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "JPN225": {
+      "spread_extra_px": 13.5,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "FRA40": {
+      "spread_extra_px": 2.4000000000005457,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 1.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "EUSTX50": {
+      "spread_extra_px": 2.8500000000008185,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 1.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "AUS200": {
+      "spread_extra_px": 3.0,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 10.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "HK50": {
+      "spread_extra_px": 13.5,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 1.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "USDCHF": {
+      "spread_extra_px": 6.0000000000060005e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "USDCAD": {
+      "spread_extra_px": 6.0000000000060005e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "AUDUSD": {
+      "spread_extra_px": 5.999999999989347e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "NZDUSD": {
+      "spread_extra_px": 6.0000000000060005e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "EURJPY": {
+      "spread_extra_px": 0.006000000000028649,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "EURGBP": {
+      "spread_extra_px": 6.0000000000060005e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "EURCHF": {
+      "spread_extra_px": 7.499999999999174e-05,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    },
+    "GBPJPY": {
+      "spread_extra_px": 0.013500000000021828,
+      "slippage_px": 0.0,
+      "commission_usd_per_lot": 0.0,
+      "contract_size": 100000.0,
+      "origen": "H-B2: 1.5 × spread mediano de ticks, 2026-12-10"
+    }
+  }
 }

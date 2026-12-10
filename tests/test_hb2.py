@@ -37,3 +37,23 @@ def test_research_uses_its_own_terminal_when_present(tmp_path):
     research.parent.mkdir()
     research.touch()
     assert data.choose_terminal(research, trading) == (research, True)   # con copia: siempre la de investigación
+
+
+def test_cached_today_result_is_used_without_truth_value(tmp_path, monkeypatch):
+    """Regresión 10-dic: `cached_today(s) or download_rates(...)` fallaba con un DataFrame y excluía 8 divisas."""
+    import pandas as pd
+    df = pd.DataFrame({"time": range(2000), "close": [1.0] * 2000})
+    monkeypatch.setattr(hb2_datos, "cached_today", lambda s: df)
+    monkeypatch.setattr(hb2_datos, "download_rates", lambda *a: (_ for _ in ()).throw(AssertionError("no debía descargar")))
+    import inspect
+    src = inspect.getsource(hb2_datos.prepare)
+    assert " or download_rates" not in src and "if df is None" in src
+
+
+def test_disabled_swap_costs_zero():
+    from costs import swap_cost_px_per_night
+    spec = {"swap_mode": 0, "swap_long": -5.0, "swap_short": -5.0, "point": 0.1, "contract_size": 1.0}
+    eff = h_b2.effective_spec(spec)
+    assert swap_cost_px_per_night(eff, "BUY") == 0.0 and swap_cost_px_per_night(eff, "SELL") == 0.0
+    normal = {"swap_mode": 1, "swap_long": -5.0, "swap_short": 2.0, "point": 0.1, "contract_size": 1.0}
+    assert h_b2.effective_spec(normal) is normal
