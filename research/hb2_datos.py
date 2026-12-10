@@ -20,7 +20,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from research.data import CACHE_DIR, connect, download_rates  # noqa: E402
+from research.data import CACHE_DIR, connect, download_rates, ensure_motor_stopped  # noqa: E402
 
 COSTS_PATH = Path(__file__).resolve().parents[1] / "costes.json"
 UNIVERSE_PATH = CACHE_DIR / "hb2_universo.json"
@@ -88,6 +88,7 @@ def prepare(mt5) -> dict:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    ensure_motor_stopped()
     mt5 = connect()
     try:
         res = prepare(mt5)

@@ -144,8 +144,18 @@ def measure_spreads(mt5, days: int = 3) -> dict:
     return out
 
 
+def ensure_motor_stopped() -> None:
+    """Las descargas largas acaparan MetaTrader y cuelgan el escáner del motor (pasó el 10-dic-2026: 3 reinicios del
+    vigilante en 15 min). Con el motor en marcha no se descarga: hay que detenerlo antes o esperar al fin de semana."""
+    import bot_runtime
+    if bot_runtime.port_in_use(bot_runtime.MOTOR_LOCK_PORT):
+        raise SystemExit("El motor está en marcha: detenlo antes con  .\\servicio_motor.ps1 detener  "
+                         "(y vuelve a iniciarlo al terminar). Descargar a la vez cuelga su escáner.")
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    ensure_motor_stopped()
     cmd = sys.argv[1] if len(sys.argv) > 1 else "rates"
     mt5 = connect()
     try:
