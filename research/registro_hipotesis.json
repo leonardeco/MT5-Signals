@@ -734,6 +734,21 @@
         }
       },
       "evaluada": "2026-10-15T03:02:56"
+    },
+    {
+      "id": "H-B2",
+      "tipo": "hipotesis",
+      "titulo": "H-B en un universo nuevo (validación fuera de muestra entre mercados)",
+      "hipotesis": "La MISMA regla de H-B, sin cambiar nada (research.hipotesis.h_b.tsmom_trades: señal = signo del retorno de 252 sesiones, rebalanceo cada 21 sesiones, entrada a la apertura siguiente, salida 21 sesiones después, sin stop, R = resultado / (precio × desviación de 63 sesiones × raíz de 21)), aplicada SOLO a instrumentos que nunca se usaron para elegirla. Universo fijado antes de mirar resultados: 15 divisas (USDCHF, USDCAD, AUDUSD, NZDUSD, EURJPY, EURGBP, EURCHF, GBPJPY, AUDJPY, CHFJPY, EURAUD, EURCAD, GBPCHF, AUDNZD, CADJPY), 3 metales (XAGUSD, XPTUSD, XPDUSD) y 10 índices (US500, US30, US2000, DE40, UK100, JPN225, FRA40, EUSTX50, AUS200, HK50) de MetaQuotes-Demo; entra cada uno que exista y tenga al menos 1500 sesiones D1 cerradas (research/hb2_datos.py). Sin energía: el broker no tiene CFD de petróleo. Costes: spread de la vela en la entrada de compras y la salida de ventas (como H-B) + 1,5 × mediana del spread real de los ticks de los últimos 2 días por operación + swap actual de MT5 por noche cuando es negativo. Criterio por defecto (t ≥ 2, DSR ≥ 0,95 con todos los intentos, ambos tramos positivos, n ≥ 100). El desglose por categoría es descriptivo, no forma parte del criterio. Si pasa, es evidencia independiente a favor de H-B; si no, H-B sigue sin demostrar.",
+      "criterio": {
+        "t_min": 2.0,
+        "dsr_min": 0.95,
+        "tramos_positivos": true,
+        "n_min": 100
+      },
+      "registrada": "2026-12-10T12:50:58",
+      "estado": "registrada",
+      "resultado": null
     }
   ]
 }
