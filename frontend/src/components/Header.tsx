@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { AccountInfo, RiskStatus } from '../types';
 import { ShieldAlert, ShieldCheck, Activity, RefreshCw, Settings } from 'lucide-react';
-import { apiUrl, DEFAULT_API_BASE, getApiBase, setApiBase } from '../api';
+import { apiFetch, DEFAULT_API_BASE, getApiBase, getToken, setApiBase, setToken } from '../api';
 import { BrandMark } from './BrandMark';
 
 interface HeaderProps {
@@ -9,6 +9,7 @@ interface HeaderProps {
   risk: RiskStatus | null;
   autotrading: boolean;
   wsConnected: boolean;
+  engineLocked?: boolean;
   mt5Connected?: boolean;
   canTrade?: boolean;
   onResetRisk: () => void;
@@ -20,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
   risk,
   autotrading,
   wsConnected,
+  engineLocked = false,
   mt5Connected = false,
   canTrade = true,
   onResetRisk,
@@ -31,11 +33,13 @@ export const Header: React.FC<HeaderProps> = ({
   const [apiOpen, setApiOpen] = useState(false);
   const [apiDraft, setApiDraft] = useState(getApiBase);
   const [phoneKey, setPhoneKey] = useState('');
+  const [tokenDraft, setTokenDraft] = useState(getToken);
 
   const openSettings = () => {
     setApiDraft(getApiBase());
+    setTokenDraft(getToken());
     setApiOpen((open) => !open);
-    fetch(apiUrl('/view-access'))
+    apiFetch('/view-access')
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => setPhoneKey(body?.token ?? ''))
       .catch(() => setPhoneKey(''));
@@ -70,7 +74,7 @@ export const Header: React.FC<HeaderProps> = ({
                 color: mt5Connected ? '#10b981' : '#f59e0b',
                 border: `1px solid ${mt5Connected ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`
               }}>
-                {!wsConnected ? 'SIN MOTOR' : mt5Connected ? 'MT5 CONECTADO' : 'SIN TERMINAL'}
+                {engineLocked ? 'FALTA CLAVE' : !wsConnected ? 'SIN MOTOR' : mt5Connected ? 'MT5 CONECTADO' : 'SIN TERMINAL'}
               </span>
             </div>
             <div className="app-status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
@@ -78,7 +82,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span style={{ color: wsConnected ? (mt5Connected ? '#10b981' : '#f59e0b') : '#ef4444', fontWeight: 600 }}>
                 {wsConnected
                   ? (mt5Connected ? 'Terminal MetaTrader recibiendo precios' : 'Sin precios reales: abre MetaTrader 5 en este PC')
-                  : 'Buscando el motor...'}
+                  : engineLocked ? 'Motor encontrado: falta la clave' : 'Buscando el motor...'}
               </span>
               <span style={{ color: 'var(--text-muted)' }}>•</span>
               <span style={{ color: autotrading ? '#10b981' : 'var(--text-secondary)', fontWeight: 600 }}>
@@ -101,7 +105,9 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="account-metrics" style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '16px',
+            flexWrap: 'wrap',
+            gap: '8px 16px',
+            maxWidth: '100%',
             background: 'var(--bg-inset)',
             padding: '8px 16px',
             borderRadius: '10px',
@@ -226,7 +232,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div style={{ position: 'relative' }}>
             <button
               onClick={openSettings}
-              title="Dirección del motor"
+              title="Dirección y clave del motor"
               style={{
                 padding: '10px',
                 borderRadius: '10px',
@@ -243,6 +249,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onSubmit={(e) => {
                   e.preventDefault();
                   setApiBase(apiDraft);
+                  setToken(tokenDraft);
                   window.location.reload();
                 }}
                 className="settings-pop"
@@ -268,6 +275,27 @@ export const Header: React.FC<HeaderProps> = ({
                   value={apiDraft}
                   onChange={(e) => setApiDraft(e.target.value)}
                   spellCheck={false}
+                  style={{
+                    width: '100%',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-subtle)',
+                    background: '#090e1a',
+                    color: '#f8fafc',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.78rem',
+                  }}
+                />
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '10px 0 8px' }}>
+                  Clave del motor (solo si está en un VPS). Se guarda únicamente en este navegador.
+                </div>
+                <input
+                  type="password"
+                  value={tokenDraft}
+                  onChange={(e) => setTokenDraft(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="vacío = sin clave"
                   style={{
                     width: '100%',
                     padding: '8px 10px',

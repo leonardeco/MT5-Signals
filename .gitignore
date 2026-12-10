@@ -12,6 +12,7 @@ news_cache.json.tmp
 allowed_origins.local
 viewer_token.local
 viewer_token.local.tmp
+motor.env
 .env
 .env.local
 
