@@ -8,7 +8,7 @@
 | Lote del cliente | El servidor recalcula el máximo con el precio actual y **nunca sube** el volumen pedido | `main.py · cap_volume` |
 | Kill switch | −3 % diario sobre el balance de inicio. Bloquea entradas, apaga el auto-trading y persiste tras reinicios | `risk_guardian.py` |
 | Noticias | Bloquea 15 min antes y después de un evento de alto impacto de las divisas del símbolo. **Sin calendario de menos de 12 h, bloquea** | `news_filter.py` |
-| Sesión | Entradas solo de 02:00 a 15:00 hora de Colombia, de lunes a viernes | `news_filter.py` |
+| Sesión | Entradas intradía solo de 02:00 a 16:00 hora de Colombia, de lunes a viernes | `news_filter.py` |
 | Exposición | Máximo 2 símbolos abiertos por divisa, oro o índice | `news_filter.py · exposure_check` |
 | Auto-trading | Solo en símbolos que pasan `history_allows_auto` (ambos tramos ≥ +0,05R, n ≥ 30 por tramo, t ≥ 2) | `main.py` |
 | Cierre de emergencia | Solo posiciones con `MAGIC_NUMBER = 202605`. Las manuales y las de otros EAs no se tocan | `risk_guardian.py` |

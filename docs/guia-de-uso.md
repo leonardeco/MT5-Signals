@@ -108,12 +108,11 @@ Para comprobarlo, `/estado` en Telegram dice «EA Guardián activo». Si no est�
 
 ## Avisos en el móvil (Telegram)
 
-El motor y el vigilante avisan por Telegram de:
-- señales que pasan a ACTIVADA, e indican si tienen ventaja validada o son solo de lectura;
-- órdenes enviadas, con su deslizamiento, y órdenes rechazadas;
+El motor y el vigilante avisan por Telegram sin spam:
+- cuando el bot **ya opera solo**, envía únicamente **entradas y cierres reales** (con deslizamiento), órdenes rechazadas y alertas críticas; solo si el auto-trading está apagado o en pausa envía señales ACTIVADAS operables en horario;
 - el kill switch;
-- caídas, cuelgues y reinicios del motor, y MetaTrader más de 10 minutos desconectado;
-- calendario de noticias caducado y reglas congeladas modificadas.
+- si el motor falla repetidamente (≥ 3 reinicios en una hora o bloqueo del vigilante) o MetaTrader lleva más de 10 minutos desconectado;
+- calendario de noticias caducado en horario operativo y reglas congeladas modificadas.
 
 Además, cada día a las 8:00 envían un resumen con saldo, día, R de las últimas 24 h y de 7 días, y la prueba a futuro.
 
@@ -148,7 +147,7 @@ El token es una contraseña: no lo compartas ni lo subas a git (`motor.env` est�
 
 ## Rutina diaria
 
-1. **Antes de la sesión** (02:00–15:00 hora de Colombia, lunes a viernes): comprueba que la banda roja «MT5 desconectado» no aparece y que el filtro de entorno no dice «Sin calendario».
+1. **Antes de la sesión** (02:00–16:00 hora de Colombia, lunes a viernes): comprueba que la banda roja «MT5 desconectado» no aparece y que el filtro de entorno no dice «Sin calendario».
 2. **Durante la sesión**: el radar ordena las señales por estado (activadas, en zona, preparando…). El score describe confluencia técnica, **no** predice resultado. Lo que manda es el estado del plan:
 
    | Estado | Significado |
@@ -177,10 +176,11 @@ El token es una contraseña: no lo compartas ni lo subas a git (`motor.env` est�
 
 ## Panel publicado (Vercel)
 
-[mt5-signals.vercel.app](https://mt5-signals.vercel.app) es la misma app. Funciona **solo en el PC del motor**, porque el navegador llama a `127.0.0.1:8765`.
+[mt5-signals.vercel.app](https://mt5-signals.vercel.app) permite entrar desde el celular o cualquier navegador creando una cuenta con correo y contraseña:
 
-- La primera vez, Chrome puede preguntar si la página puede acceder a dispositivos de tu red local. Pulsa «Permitir».
-- Por defecto es de **solo lectura**: no muestra botones de ejecutar ni cerrar. Para operar, usa el panel local o lee [Despliegue](despliegue.md#permisos-del-panel-publicado).
+- **Bot**: lee la copia sincronizada en Neon (curva de equidad, radar de 5 activos, estrategias, posiciones y operaciones) aunque el PC esté apagado.
+- **Mercado**: lee la vista de señales y, si estás en el mismo PC del motor, conecta con `127.0.0.1:8765` en modo solo lectura.
+- **Usuarios**: visible únicamente para el administrador (`ADMIN_EMAIL`), permite agregar, bloquear o eliminar correos y elegir si el registro es abierto (lectores del Demo) o cerrado. Para operar manualmente, usa siempre el panel local (`localhost:5180`).
 
 ## Problemas frecuentes
 

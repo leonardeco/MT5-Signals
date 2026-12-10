@@ -48,10 +48,11 @@ Activas:
 
 | Integración | Para qué |
 |---|---|
-| **Neon Postgres** (`mt5-signals-db`, plan Free, vía Marketplace) | Copia en la nube del estado y el historial del bot para la pestaña **Bot**. Variables `DATABASE_URL`, etc., puestas por la integración |
-| **Vercel Blob** (`mt5-signals-view`, privado) | Foto en vivo cada 5 s (pestaña Mercado) y la orden pendiente de pausar o reanudar |
-| `MT5_SYNC_TOKEN` | Clave con la que solo el motor escribe en `/api/sync`. En el PC está en `sync_token.local`, fuera de git |
-| `VIEW_TOKEN` | Clave del celular: leer y pausar |
+| **Neon Postgres** (`mt5-signals-db`, plan Free, vía Marketplace) | Copia en la nube del estado, historial y curva de equidad (pestaña **Bot**), más cuentas cifradas (`app_users` y `app_sessions`) para login y panel **Usuarios**. Variables `DATABASE_URL`, etc., puestas por la integración |
+| **Vercel Blob** (`mt5-signals-view`, privado) | Foto de la pestaña Mercado (solo ante cambios relevantes o cada 30 min en sesión activa, protegiendo el límite gratis) y la orden pendiente de pausar o reanudar |
+| `MT5_SYNC_TOKEN` | Clave con la que solo el motor escribe en `/api/sync` y `/api/view`. En el PC está en `sync_token.local`, fuera de git |
+| `ADMIN_EMAIL` | Correo del administrador en Vercel (por defecto `leonardecojt@gmail.com`): único con permiso para pausar el bot y gestionar usuarios |
+| `VIEW_TOKEN` | Respaldo compatible con enlaces directos de Telegram (`#clave=`) |
 
 | Integración | Para qué |
 |---|---|

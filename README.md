@@ -53,11 +53,11 @@ Detalle en [Investigación](docs/investigacion.md).
 
 | | |
 |---|---|
-| **Opera solo** | Dos estrategias: el motor intradía (M15/M5, con zona y gatillo) y H-B (tendencia de 12 meses en D1), cada una en su [etapa](#-estrategias-y-etapas). En una demo operan en *ensayo* para medir la ejecución real. |
-| **Se recupera solo** | Un vigilante reinicia el motor si se cae o se cuelga, y la tarea de Windows lo arranca al iniciar sesión. El estado (auto-trading, pausa, etapas) sobrevive a los reinicios. |
+| **Opera solo** | Dos estrategias: el motor intradía (M15/M5, modo `PARIDAD` ≥ 55, zona, gatillo y salida a las 8 h) y H-B (tendencia de 12 meses en D1), cada una en su [etapa](#-estrategias-y-etapas). En demo operan en *ensayo* para medir la ejecución real. |
+| **Se recupera solo** | Un vigilante reinicia el motor si se cae o se cuelga, y la tarea de Windows lo arranca al iniciar sesión. El estado (auto-trading, modo, pausa, etapas) sobrevive a los reinicios. |
 | **Se protege dentro de MT5** | El EA Guardián mueve a breakeven la segunda pata del plan y tiene su propio kill switch, aunque Python esté apagado. Nunca abre operaciones. |
-| **Te avisa** | Por Telegram: cada orden y su deslizamiento, el kill switch, las caídas, la víspera de cada rebalanceo de H-B, el resumen diario, el informe semanal y el día en que hay datos para decidir. También responde `/estado`, `/posiciones`, `/pausar` y `/reanudar`. |
-| **Se ve en el celular** | La app en Vercel muestra estado, posiciones, operaciones, etapas, prueba a futuro y avisos desde la copia en la nube (Neon), así que funciona aunque el PC esté apagado. Desde ahí se puede pausar, pero nunca operar. |
+| **Te avisa sin ruido** | Por Telegram: cuando ya opera solo, envía únicamente **entradas y cierres reales**, el kill switch, rechazos del broker, la víspera de cada rebalanceo de H-B, el resumen diario, el informe semanal y el día en que hay muestra para decidir (sin spam de señales previas ni de arranques). Responde `/estado`, `/posiciones`, `/pausar` y `/reanudar`. |
+| **Se ve en web y celular con cuentas** | La app en Vercel tiene inicio de sesión y registro con correo y contraseña (`scrypt` en Neon, con ojito para ver clave): muestra curva de equidad (24 h / 7 d / 30 d), radar de 5 activos, posiciones, operaciones en R, etapas y prueba a futuro aunque el PC esté apagado. El administrador gestiona accesos en **Usuarios** y puede pausar; los invitados solo ven la demo. |
 | **No se engaña** | Backtest con costes reales, hipótesis registradas antes de medir, Sharpe deflactado por el número de intentos y prueba a futuro con reglas congeladas por huella SHA-256. |
 
 ![Panel conectado a MetaTrader 5](docs/img/panel.png)
@@ -75,10 +75,10 @@ flowchart LR
         INV["MetaTrader de investigación<br/>(/portable)"] -.- LAB["research/<br/>laboratorio"]
     end
     subgraph Nube["☁️ Vercel"]
-        APP["App React<br/>pestañas Bot y Mercado"]
-        API["Funciones<br/>/api/sync · /api/bot · /api/command"]
-        NEON[("Neon Postgres<br/>copia · plan gratis")]
-        BLOB[("Blob<br/>foto en vivo · órdenes")]
+        APP["App React<br/>Login · Bot · Mercado · Usuarios"]
+        API["Funciones<br/>/api/auth · /api/users · /api/sync · /api/bot · /api/command"]
+        NEON[("Neon Postgres<br/>copia + cuentas · plan gratis")]
+        BLOB[("Blob<br/>vista Mercado · órdenes pausa")]
     end
     M -- "historial (si cambia, o cada 15 min)" --> API --> NEON
     M -- "foto si cambia (sesión activa)" --> BLOB
@@ -104,7 +104,7 @@ Más detalle en [Arquitectura](docs/arquitectura.md) y en las ADR [0001](docs/ad
 
 | Estrategia | Idea | Etapa hoy |
 |---|---|---|
-| Motor intradía | Tendencia H1, estructura M15, zona y gatillo M5, SL por estructura y TP1/TP2 | Ensayo demo |
+| Motor intradía | Tendencia H1, estructura M15, zona y gatillo M5 (`PARIDAD` ≥ 55), SL por estructura, TP1/TP2 y cierre a las 8 h | Ensayo demo |
 | H-B | Signo del retorno de 12 meses, rebalanceo cada 21 sesiones, stop de emergencia a 3R | Ensayo demo |
 
 ## 🛡 Capas de protección
@@ -113,26 +113,28 @@ Más detalle en [Arquitectura](docs/arquitectura.md) y en las ADR [0001](docs/ad
 |---|---|
 | Riesgo por operación | 1 % del balance hasta el SL, spread incluido. El servidor nunca sube el lote |
 | Kill switch | −3 % diario. Lo aplican dos veces y de forma independiente: el motor y el EA Guardián |
-| Noticias y sesión | Sin calendario reciente no se entra; ventana de ±15 min alrededor de noticias de alto impacto; de 02:00 a 15:00, hora de Colombia |
+| Noticias y sesión | Sin calendario reciente no se entra; ventana de ±15 min alrededor de noticias de alto impacto; lunes a viernes de 02:00 a 16:00, hora de Colombia (Londres + cierre de Wall Street) |
 | Cuenta | Ensayo solo en demo. En una cuenta real no opera nada sin `MT5_ALLOW_REAL`. En netting no divide los planes |
 | Un solo motor | Bloqueo de instancia antes de conectar con MT5 |
-| Telegram y web | Solo consultar y pausar. Ninguna orden se abre ni se cierra desde fuera del PC |
-| Claves | Clave del motor y clave del celular distintas. `motor.env` y los `*.local` están fuera de git |
+| Telegram y web | Solo consultar y (solo el administrador) pausar. Ninguna orden se abre ni se cierra desde fuera del PC |
+| Cuentas y claves | Clave exclusiva del motor (`MT5_SYNC_TOKEN`) para escribir; cuentas con contraseña cifrada (`scrypt`) en Neon y rol administrador separado de lectores. `motor.env` y `*.local` fuera de git |
 
 Todo en [Riesgo y seguridad](docs/riesgo-y-seguridad.md).
 
-## 📱 La app en el celular
+## 📱 La app en el celular y en la web
 
-Abre **[mt5-signals.vercel.app](https://mt5-signals.vercel.app)** y escribe la clave del celular, que está en el engranaje del panel local.
+Abre **[mt5-signals.vercel.app](https://mt5-signals.vercel.app)** e inicia sesión o crea tu cuenta con correo y contraseña (incluye ojito para mostrar/ocultar la clave).
 
-- **🤖 Bot**:
-  - estado y última sincronización, saldo y resultado del día;
-  - etapas y días que faltan para cada rebalanceo;
-  - posiciones abiertas, últimas operaciones en R, prueba a futuro y avisos;
-  - botón **Pausar o Quitar la pausa**, que el PC aplica en menos de un minuto.
-
-  Funciona aunque el PC esté apagado: muestra lo último que sincronizó.
-- **📈 Mercado**: las señales y el gráfico en vivo, cuando el PC está encendido.
+- **🤖 Bot** *(funciona aunque el PC esté apagado: muestra lo último sincronizado en Neon)*:
+  - estado operativo en Demo, horario de sesión (`02:00–16:00 COL`), saldo y resultado del día;
+  - **curva de equidad** interactiva (**24 h / 7 días / 30 días**) con variación en dinero y `%`;
+  - **radar en vivo de los 5 activos** (`XAUUSD`, `EURUSD`, `GBPUSD`, `US100`, `USDJPY`) y estado de cada setup;
+  - estrategias activas, días para el próximo rebalanceo de H-B, posiciones abiertas, últimas operaciones en R, prueba a futuro y avisos;
+  - botón **Pausar o Quitar la pausa** (exclusivo para el administrador; el PC lo aplica en menos de un minuto).
+- **📈 Mercado**: detalle de señales y gráfico cuando el motor está conectado.
+- **🛡️ Usuarios** *(exclusiva del administrador)*:
+  - agregar o pre-autorizar correos (con o sin contraseña inicial), bloquear/reactivar o eliminar cuentas (cerrando sus sesiones al instante);
+  - alternar con un clic entre **Registro abierto** (visitantes entran en modo lectura para ver el Demo) y **Solo autorizados**.
 
 ## 🚀 Instalación
 
@@ -158,7 +160,7 @@ En MetaTrader, enciende **Algo Trading**. En el panel local, pon las estrategias
 
 ## 🗓 Uso diario
 
-- **No hace falta mirar nada.** Mantén el PC encendido en horario de mercado (de 02:00 a 15:00) y la víspera de cada rebalanceo de H-B; el aviso llega por Telegram.
+- **No hace falta mirar nada.** Mantén el PC encendido en horario de mercado (lunes a viernes de 02:00 a 16:00, hora de Colombia) y la víspera de cada rebalanceo de H-B; el aviso llega por Telegram.
 - `/estado` en Telegram o la pestaña **Bot** del celular para ver cómo va.
 - `/pausar` o el botón **Pausar** para frenar las entradas nuevas.
 - `.\servicio_motor.ps1 estado` o `python diagnostico.py` si algo no cuadra.
@@ -177,7 +179,7 @@ MT5-Signals/
 ├── signal_engine.py  ❄    Señal del motor intradía (congelado)
 ├── setups.py         ❄    Zona, gatillo, SL y TP (congelado)
 ├── execution.py            Órdenes: validación, llenado, reintentos, dos patas, cierre
-├── quant_bot_copilot.py    Gestión de posiciones abiertas: parciales y breakeven
+├── quant_bot_copilot.py    Gestión de posiciones abiertas: modo PARIDAD, parciales, breakeven y cierre 8 h
 ├── risk_guardian.py        Kill switch diario del motor
 ├── news_filter.py          Sesión, noticias y exposición por divisa
 ├── bot_runtime.py          Latido, instancia única, parada ordenada, cuenta, copias de la BD
@@ -190,8 +192,8 @@ MT5-Signals/
 ├── backtest.py ❄ · costs.py ❄ · forward.py   Backtest con costes y prueba a futuro
 ├── mql5/                   EA Guardián y su instalador
 ├── research/               Laboratorio: datos, registro de hipótesis, robustez, H-A, H-B, H-B2
-├── frontend/               App React (Vite) y funciones de Vercel (frontend/api)
-├── tests/                  Más de 350 tests (pytest)
+├── frontend/               App React (Vite) y funciones de Vercel (/api/auth, users, sync, bot, command, view)
+├── tests/                  Más de 360 tests (pytest)
 ├── docs/                   Guía, arquitectura, riesgo, plan, investigación, ADR, constitución
 ├── servicio_motor.ps1 · start_terminal.bat · vps/   Arranque en el PC y en un VPS
 └── forward_config.json · forward_results.json · backtest_results.json · costes.json
