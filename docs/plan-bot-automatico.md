@@ -140,6 +140,13 @@ Criterios:
 
 ### Fase 3 · EA Guardián en MQL5 (2-3 sesiones)
 
+**Estado (10-dic-2026): hecha.**
+- `mql5/GuardianSenales.mq5` compila sin errores ni avisos y quedó instalado con `mql5/instalar_guardian.ps1`.
+- Está adjunto a EURUSD H1 en la demo 116947655 y comprobado en vivo: escribe su estado cada segundo, lee el latido del motor (1 s) y tomó 100 000 como balance de inicio del día.
+- La lógica espejo está en `guardian.py`, con 26 tests, que incluyen la paridad de parámetros con el `.mq5`.
+- **Sin probar todavía con una posición real.** El breakeven y el kill switch se ejercitarán en la fase 4, cuando el modo ensayo abra operaciones en la demo.
+- Por defecto, sin latido del motor el EA **solo avisa**: así no altera operaciones que el broker ya protege con su SL y su TP.
+
 - `mql5/GuardianSenales.mq5`: solo actúa sobre `MAGIC_NUMBER = 202605`.
   - Cuando la pata TP1 se cierra, mueve la pata TP2 a breakeven.
   - Kill switch diario propio (−3 %) como segunda capa, independiente de Python.

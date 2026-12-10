@@ -20,7 +20,9 @@
 | Telegram | Solo lectura más pausa: ningún comando abre ni cierra operaciones. Solo responde a `TELEGRAM_CHAT_ID`; al arrancar descarta los mensajes viejos, para que un `/pausar` de ayer no se aplique hoy. El token nunca aparece en logs ni errores | `alertas.py` |
 | Pausa | `/pausar` bloquea solo las entradas nuevas del bot y persiste tras reinicios; `/reanudar` no enciende el auto-trading | `main.py · set_paused` |
 
-**Límite conocido.** Mover la pata TP2 a breakeven sí necesita la app abierta.
+| EA Guardián | Dentro de MetaTrader, sin depender de Python: mueve a breakeven la pata TP2 cuando cierra la TP1, tiene su propio kill switch del −3 % (cierra las posiciones del bot, y las nuevas, hasta el día siguiente o hasta «reiniciar kill switch» en el panel) y vigila el latido del motor. **Nunca abre operaciones** y solo toca el magic 202605 | `mql5/GuardianSenales.mq5`, `guardian.py` |
+
+**Antes había un límite conocido:** mover la pata TP2 a breakeven necesitaba la app abierta. Con el EA Guardián adjunto a un gráfico, ya no. El motor sigue haciéndolo también, con el mismo objetivo (el precio de entrada), así que si actúan los dos el resultado es idéntico.
 
 ## El motor
 

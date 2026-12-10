@@ -8,4 +8,4 @@ Reglas permanentes que toda spec, plan y tarea debe cumplir. Aprobada el 15-oct-
 4. Ningún cambio de lógica de señales, riesgo u órdenes se integra sin tests en `tests/` y `python -m pytest tests -q` en verde.
 5. Sin MT5 conectado, la app no genera, registra ni ejecuta señales; los datos simulados solo sirven para la vista.
 6. Las acciones que tocan la cuenta (órdenes, cierres, kill switch) solo afectan a las posiciones del bot (`MAGIC_NUMBER`) salvo confirmación explícita.
-7. Stack: Python (FastAPI, MetaTrader5, pandas) + React/Vite; código, textos de UI y documentación en español.
+7. Stack: Python (FastAPI, MetaTrader5, pandas) + React/Vite; código, textos de UI y documentación en español. MQL5 solo para el EA Guardián (`mql5/`), que nunca abre operaciones y tiene su lógica espejada y probada en `guardian.py` *(ADR 0001, fase 3, 10-dic-2026)*.

@@ -34,7 +34,7 @@ Opción **C**.
 
 ## Consecuencias
 
-- La constitución 7 (stack) se amplía con MQL5, **solo para el Guardián**. Hay que enmendarla cuando empiece la fase 3.
-- La lógica del Guardián se espeja en Python y se prueba en `tests/`. El `.mq5` se valida además en el probador de estrategias de MT5.
-- Cuando el EA asuma el breakeven, Python deja de moverlo, para que no haya dos gestores sobre la misma posición.
+- La constitución 7 (stack) se amplía con MQL5, **solo para el Guardián** (enmendada el 10-dic-2026).
+- La lógica del Guardián se espeja en `guardian.py` y se prueba en `tests/test_guardian.py`, que además comprueba que los parámetros y nombres del `.mq5` coinciden con los de Python. El `.mq5` debe compilar sin errores ni avisos y se prueba en vivo en la demo.
+- **Corrección en la fase 3:** Python **sigue** moviendo el breakeven como respaldo. Ambos usan exactamente el mismo objetivo (el precio de entrada) y la misma regla, así que no compiten: el segundo en llegar no cambia nada. Si el EA no está adjunto, la protección no se pierde.
 - Si en el futuro una estrategia necesita latencia de milisegundos, esta decisión se revisa con una ADR nueva.

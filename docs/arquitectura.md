@@ -83,6 +83,7 @@ stateDiagram-v2
 | `execution.py` | Validación de niveles, modos de llenado, reintentos con tick nuevo y órdenes divididas |
 | `database.py` | Tablas SQLite, ajustes persistentes del bot (`bot_settings`) y sincronización con el historial de MT5 |
 | `bot_runtime.py` | Latido, bloqueo de instancia única, parada ordenada y chequeo de la cuenta (demo/real, netting, Algo Trading) |
+| `guardian.py` · `mql5/GuardianSenales.mq5` | EA Guardián dentro de MT5 (breakeven TP2, kill switch propio, latido del motor) y su lógica espejo en Python |
 | `alertas.py` | Avisos por Telegram (con cola y anti-spam), comandos de consulta y pausa, y resumen diario |
 | `vigilante.py` · `servicio_motor.ps1` | Motor desatendido: reinicio ante caída o cuelgue, y tarea de Windows al iniciar sesión |
 | `journal.py` | R, MAE/MFE y expectativa |

@@ -34,6 +34,7 @@ from news_filter import MarketEnvironmentFilter, desk_verdict
 import view_relay
 import bot_runtime
 import alertas
+import guardian
 from quant_bot_copilot import QuantBotCopilot
 from database import (
     init_db, SessionLocal, TradeRecord, KillSwitchEvent,
@@ -50,6 +51,7 @@ ACCOUNT_CHECK_SECONDS = 60
 account_state: dict = bot_runtime.account_check(None, None, mt5)
 _account_checked_at = 0.0
 _instance_lock = None
+_common_files_dir = None  # <carpeta común de MT5>/Files: latido para el EA Guardián y su estado
 
 # Fase 2: avisos y control por Telegram (alertas.py). Sin TELEGRAM_* en motor.env, los avisos solo van al log.
 notifier = alertas.notifier_from_env()
@@ -119,16 +121,25 @@ def set_autotrading(enabled: bool, reason: str = "") -> None:
 
 def refresh_account_state(force: bool = False) -> dict:
     """Relee el tipo de cuenta y el botón Algo Trading cada minuto; avisa en la bitácora cuando cambia."""
-    global account_state, _account_checked_at
+    global account_state, _account_checked_at, _common_files_dir
     now = time.time()
     if not force and now - _account_checked_at < ACCOUNT_CHECK_SECONDS:
         return account_state
     _account_checked_at = now
     try:
-        new_state = bot_runtime.account_check(mt5.account_info(), mt5.terminal_info(), mt5)
+        terminal = mt5.terminal_info()
+        new_state = bot_runtime.account_check(mt5.account_info(), terminal, mt5)
+        _common_files_dir = guardian.common_files_dir(terminal) or _common_files_dir
     except Exception as e:
         print(f"[Cuenta] No se pudo leer: {e}")
         return account_state
+    new_state["guardian"] = guardian.read_status(_common_files_dir, now)
+    if not new_state["guardian"]["alive"]:
+        new_state["warnings"].append(
+            "El EA Guardián no está activo en MetaTrader: el breakeven de la pata TP2 depende de que el motor siga en marcha."
+        )
+    elif new_state["guardian"]["locked"]:
+        new_state["warnings"].append("El kill switch del EA Guardián está activo: cierra cualquier posición nueva del bot hoy.")
     if new_state["warnings"] != account_state.get("warnings") or new_state["login"] != account_state.get("login"):
         for w in new_state["warnings"]:
             bot_copilot.log_event(f"⚠️ {w}", "CRITICAL")
@@ -748,6 +759,8 @@ async def market_scanner_loop():
 
         # Latido para el vigilante: lo escribe ESTE bucle, así que si se cuelga deja de actualizarse
         bot_runtime.write_heartbeat(mt5_connected=live_flag)
+        if live_flag:
+            guardian.write_heartbeat(_common_files_dir)  # y para el EA Guardián, dentro de MetaTrader
         if bot_runtime.stop_requested():
             # Entre dos vueltas, nunca a mitad de una orden: uvicorn cierra igual que con Ctrl+C
             bot_copilot.log_event("⏹️ Parada ordenada solicitada por el vigilante.", "SYSTEM")
@@ -1162,6 +1175,7 @@ def toggle_autotrading(req: AutoTradingRequest):
 @app.post("/risk/reset")
 def reset_risk_lock():
     res = kill_switch.reset_lock()
+    guardian.request_reset(_common_files_dir)  # el EA Guardián tiene su propio kill switch: también se reinicia
     bot_copilot.log_event("🛡️ Kill Switch reiniciado manualmente.", "SYSTEM")
     return res
 

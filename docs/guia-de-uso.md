@@ -40,6 +40,32 @@ El auto-trading y el modo del copiloto se guardan en la base de datos: tras un r
 Los registros están en `logs\vigilante.log` (reinicios y alertas) y `logs\motor.log` (salida del motor). El panel
 local sigue funcionando igual: con el motor ya en marcha, `start_terminal.bat` solo abre el panel.
 
+## EA Guardián (protección dentro de MetaTrader)
+
+Es un asesor experto que vive en MetaTrader y **solo protege**: nunca abre operaciones y solo toca las del bot
+(magic 202605). Sigue funcionando aunque el motor de Python esté apagado.
+
+| Qué hace | Cuándo |
+|---|---|
+| Stop a breakeven de la pata TP2 | En cuanto cierra su pata TP1 y la posición va en beneficio |
+| Kill switch propio | Pérdida del día ≥ 3 %: cierra las posiciones del bot, y las que se abran después, hasta el día siguiente o hasta pulsar «reiniciar» en el panel |
+| Vigila el latido del motor | Más de 10 min sin latido: por defecto solo avisa. Se puede configurar para proteger (stop a breakeven si hay beneficio) o cerrar |
+
+Instalación (una vez, y cada vez que cambie `mql5/GuardianSenales.mq5`):
+
+```powershell
+.\mql5\instalar_guardian.ps1
+```
+
+Después, en MetaTrader:
+1. *Navigator > Expert Advisors*, clic derecho y *Refresh*.
+2. Arrastra **MT5Senales > GuardianSenales** a cualquier gráfico (por ejemplo, EURUSD H1).
+3. En la pestaña *Common*, marca **Allow Algo Trading** y pulsa *OK*.
+4. Enciende el botón **Algo Trading** de la barra superior. Con él encendido, el motor también puede enviar órdenes
+   automáticas, pero solo si el auto-trading está activado y el par pasa su puerta.
+
+Para comprobarlo, `/estado` en Telegram dice «EA Guardián activo». Si no está activo, el motor lo avisa.
+
 ## Avisos en el móvil (Telegram)
 
 El motor y el vigilante avisan por Telegram de:
