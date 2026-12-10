@@ -1,0 +1,209 @@
+# Plan: de terminal de señales a bot automático
+
+Redactado el 10-dic-2026. Cumple la [constitución](constitution.md); donde una fase la necesite cambiar, lo dice y espera tu aprobación.
+
+## Objetivo
+
+El bot corre solo: arranca con Windows, opera sin que nadie lo mire, se recupera de caídas, avisa al móvil y no necesita el panel abierto. Opera **solo** las estrategias que superan su puerta de evidencia; las demás las sigue midiendo en sombra.
+
+> [!IMPORTANT]
+> Automatizar no crea ventaja. Hoy ninguna estrategia del repo la ha demostrado. El motor intradía neto de costes da −0,04R. H-B (tendencia de 12 meses) da +0,067R, pero su DSR es 0,61 y no llega a 0,95. Un bot que opera sin ventaja pierde dinero más rápido y con más disciplina que una persona. Por eso la mitad de este plan son puertas, no órdenes.
+
+## Punto de partida
+
+| Ya existe en este repo | Falta para que sea un bot |
+|---|---|
+| Escáner cada 1,5 s dentro de `main.py` (no necesita el panel) | Arranque solo al iniciar sesión, sin ventanas de consola |
+| Riesgo: 1 %, kill switch −3 %, noticias, sesión, exposición | Watchdog que reinicie el motor caído o colgado |
+| Órdenes en dos patas: el parcial TP1 lo cierra el broker | Breakeven y gestión de la pata TP2 sin depender de Python |
+| `history_allows_auto` como puerta | Ejecutor para H-B (D1). Hoy H-B solo existe en el laboratorio |
+| Prueba en sombra con reglas congeladas (15-oct) | Estado del auto-trading persistente; hoy vuelve a `False` al reiniciar |
+| Diario, backtest con costes, laboratorio | Alertas y resumen diario en el móvil |
+| | Puertas por estrategia y símbolo: sombra → ensayo demo → real |
+
+## Qué se reutiliza de BOT-IQ
+
+| Pieza de BOT-IQ | Uso aquí |
+|---|---|
+| `worker/watchdog.py`: latido en archivo, reinicio con espera creciente, alertas por patrón de log, puerto de bloqueo | Se adapta casi tal cual para lanzar `uvicorn main:app` |
+| `servicio_motor.ps1`: tarea de Windows al iniciar sesión (`instalar`, `iniciar`, `detener`, `estado`, `quitar`) | Igual, con el nombre «MT5 Señales Motor» |
+| `daily_summary.py`: resumen diario como función pura y probada, con envío a Telegram | Mismo patrón con R, kill switch y prueba a futuro |
+| `IQ_ALLOW_REAL`: la cuenta real queda bloqueada salvo una variable explícita | `MT5_ALLOW_REAL` más la comprobación de `account_info().trade_mode` |
+| `lease.py`: un solo motor por cuenta | Aquí basta un bloqueo local, porque MT5 vive en un solo PC |
+| Regla estricta con validación en vivo antes de activar | Puertas por estrategia (fase 4) |
+| Constitución 4: «simulación = ejecución» | El ejecutor de H-B importa el mismo código congelado de `h_b.py` |
+
+Lo que no se copia: Neon y Next.js. Aquí el motor y el panel ya hablan directo, y la constitución fija SQLite, FastAPI y React.
+
+## Decisión de arquitectura
+
+```mermaid
+flowchart LR
+    subgraph PC["PC o VPS Windows"]
+        TASK["Tarea de Windows"] --> WD["watchdog.py<br/>latido + reinicio"]
+        WD --> M["Motor main.py<br/>escáner + ejecutores"]
+        M <--> MT5["terminal64.exe"]
+        EA["EA Guardián MQL5<br/>dentro de MT5"] --- MT5
+        M -. latido en archivo común .-> EA
+        M --- DB[(SQLite)]
+    end
+    M & WD --> TG["Telegram"]
+    TG -. /estado /pausar .-> M
+```
+
+- **El cerebro sigue en Python.** El motor, el riesgo y los tests ya están ahí, y reescribirlos en MQL5 rompería la paridad con el backtest.
+- **Hay un EA pequeño, el «Guardián», dentro de MT5.** Solo protege y no abre operaciones: breakeven de la pata TP2, kill switch diario y cierre de las posiciones del bot si el motor deja de latir durante N minutos. Así resuelve el «límite conocido» de [riesgo y seguridad](riesgo-y-seguridad.md).
+- **No se usa el VPS de MQL5.** No admite Python ni DLL ([reglas del servicio](https://www.mql5.com/en/vps/rules), [foro MQL5](https://www.mql5.com/en/forum/509181)). Para 24/5 sin este PC hace falta un VPS Windows normal (fase 6).
+
+---
+
+## Fases
+
+Cada fase termina con `python -m pytest tests -q` en verde, un commit y la documentación al día. Los criterios van en formato EARS.
+
+### Fase 0 · Línea base (1 sesión)
+
+- [x] Commitear los cambios pendientes del panel (adaptación al móvil).
+- [x] Integrar el PR #1 de GitHub (16-nov), que este PC no tenía. Trajo:
+  - claves del motor para un VPS (`engine_auth.py`, `motor.env`);
+  - [docs/vps.md](vps.md) y `vps/arrancar_motor_vps.bat`, que relanza el motor si termina, pero no si se cuelga;
+  - arreglos de ejecución y la ficha de decisión;
+  - [research/PROPUESTA_MEJORA.md](../research/PROPUESTA_MEJORA.md), que ya pedía el EA de breakeven.
+
+  Se conservan las dos vías remotas: la clave del celular, vía Vercel, y las claves del motor en el VPS. Quedan 186 tests en verde.
+- [x] [ADR 0001](adr/0001-bot-python-mas-ea-guardian.md): Python como cerebro y EA Guardián que solo protege.
+- [ ] Ejecutar `python forward.py run`. **Bloqueado:** la demo 114125612 ya no existe; MT5 responde «Invalid account» (las demos de MetaQuotes caducan por inactividad). Hay que abrir una demo nueva en MetaQuotes-Demo y dejar guardada la contraseña. La prueba a futuro no se invalida, porque mide precios de mercado y no la cuenta.
+- [ ] Resolver las [decisiones pendientes](#decisiones-que-son-tuyas).
+
+**Terminada cuando** `forward_results.json` tenga datos de después del 15-oct y las decisiones estén tomadas.
+
+### Fase 1 · Motor desatendido (2-3 sesiones)
+
+Objetivo: el motor corre solo y sobrevive a caídas, cuelgues y reinicios del PC.
+
+- `bot/watchdog.py`, adaptado de BOT-IQ: lanza uvicorn, vigila el latido que escribe `market_scanner_loop` y reinicia con espera creciente. Log rotativo en `logs/motor.log`.
+- `servicio_motor.ps1`: tarea de Windows al iniciar sesión, oculta y sin permisos de administrador.
+- Abre `terminal64.exe` si no está, espera a que tenga sesión iniciada y, si no la consigue, alerta.
+- Guarda en SQLite el estado del auto-trading, del modo y de las pausas; hoy se pierde al reiniciar.
+- Bloqueo de instancia única, para que nunca haya dos motores contra la misma cuenta.
+- `start_terminal.bat` sigue sirviendo para el uso manual con panel. `vps/arrancar_motor_vps.bat` pasa a lanzar el watchdog en vez de su bucle propio.
+
+Criterios:
+- CUANDO el proceso del motor termina, EL SISTEMA lo relanza en ≤ 30 s y registra la causa.
+- SI el latido del escáner pasa 180 s sin actualizarse, ENTONCES EL SISTEMA reinicia el motor.
+- SI hay más de 10 reinicios en una hora, ENTONCES EL SISTEMA deja de reiniciar, deja el auto-trading apagado y alerta.
+- CUANDO el motor arranca, EL SISTEMA recupera el estado de auto-trading y pausas que había antes del reinicio.
+- SI ya hay un motor escuchando, ENTONCES un segundo arranque termina sin conectarse a MT5.
+
+**Terminada cuando** matar el proceso a mano, colgarlo con un `sleep` de prueba y reiniciar Windows dejen siempre el motor de vuelta sin tocar nada.
+
+### Fase 2 · Avisos y control desde el móvil (1-2 sesiones)
+
+- `bot/alertas.py`: Telegram con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `.env.local`, anti-spam por clase de alerta y el token ocultado en los logs.
+- Eventos: señal ACTIVADA, orden enviada o rechazada (con el deslizamiento), kill switch, caída o reinicio, MT5 desconectado, calendario de noticias caducado, reglas congeladas modificadas.
+- Resumen diario a las 8:00 con saldo, R del día y de la semana, posiciones, estado de cada puerta y avance de la prueba a futuro.
+- Comandos de **solo lectura más pausa**: `/estado`, `/posiciones`, `/pausar`, `/reanudar`. Solo responde al `chat_id` configurado. **No hay comando para abrir operaciones.**
+
+Criterios:
+- CUANDO salta el kill switch, EL SISTEMA envía una alerta en ≤ 10 s.
+- SI un mensaje llega de un chat distinto de `TELEGRAM_CHAT_ID`, ENTONCES EL SISTEMA lo ignora y lo registra.
+- CUANDO se recibe `/pausar`, EL SISTEMA deja de abrir posiciones y mantiene la gestión de las abiertas.
+- SI Telegram no responde, ENTONCES EL SISTEMA sigue operando y lo registra; una alerta fallida nunca detiene el motor.
+
+### Fase 3 · EA Guardián en MQL5 (2-3 sesiones)
+
+- `mql5/GuardianSenales.mq5`: solo actúa sobre `MAGIC_NUMBER = 202605`.
+  - Cuando la pata TP1 se cierra, mueve la pata TP2 a breakeven.
+  - Kill switch diario propio (−3 %) como segunda capa, independiente de Python.
+  - Lee el latido que el motor escribe en la carpeta común de MT5. Si pasa N minutos sin latido, cierra o protege las posiciones del bot según la configuración y lo marca.
+- Instalación documentada: copiar a `MQL5/Experts`, compilar, adjuntar a un gráfico y activar «Algo Trading».
+- Tests en Python de la lógica espejo, y una prueba en el probador de estrategias de MT5.
+
+Criterios:
+- CUANDO la pata TP1 de un plan se cierra, EL SISTEMA mueve el SL de la pata TP2 a la entrada en ≤ 1 tick aunque el motor esté apagado.
+- MIENTRAS la pérdida del día sea ≥ 3 %, EL SISTEMA bloquea nuevas posiciones del bot desde el EA.
+- EL SISTEMA nunca modifica posiciones con otro `MAGIC_NUMBER`.
+
+### Fase 4 · Ejecutores y puertas por estrategia (3-4 sesiones)
+
+El corazón del bot. Cada combinación de estrategia y símbolo vive en una de estas etapas:
+
+```mermaid
+stateDiagram-v2
+    [*] --> SOMBRA
+    SOMBRA --> ENSAYO_DEMO: pasa la puerta de evidencia
+    ENSAYO_DEMO --> REAL_MICRO: ≥ 30 ops en demo y vivo ≈ backtest
+    REAL_MICRO --> REAL: ≥ 30 ops reales sin degradación
+    ENSAYO_DEMO --> SOMBRA: vivo < backtest − 2σ
+    REAL_MICRO --> SOMBRA: idem o drawdown > tope
+    REAL --> SOMBRA: idem
+```
+
+- **Interfaz común de estrategia:** `señal(datos) → plan | None`, con el mismo código en backtest, sombra y vivo.
+- **Ejecutor de H-B:** se evalúa al cierre de D1, abre al inicio de la sesión siguiente, mantiene 21 sesiones y usa el stop por volatilidad. Importa `research/hipotesis/h_b.py` sin editarlo, para no invalidar la congelación.
+- **Ejecutor del motor intradía:** el actual, con su puerta `history_allows_auto`.
+- **Etapas en SQLite**, visibles en el panel y en `/estado`. Bajan solas a SOMBRA, pero nunca suben sin cumplir el criterio.
+- **Riesgo por etapa:** ENSAYO_DEMO al 1 %, REAL_MICRO al 0,25 % y REAL al 1 %.
+- **Cuenta real bloqueada** salvo `MT5_ALLOW_REAL=true` **y** una etapa REAL_MICRO o REAL.
+
+Criterios:
+- EL SISTEMA no envía órdenes de una estrategia en etapa SOMBRA.
+- SI `account_info().trade_mode` no es demo y `MT5_ALLOW_REAL` no es `true`, ENTONCES EL SISTEMA no envía ninguna orden y alerta.
+- CUANDO el R medio en vivo de una etapa cae por debajo del backtest menos 2 errores estándar con n ≥ 20, EL SISTEMA la devuelve a SOMBRA y alerta.
+- EL SISTEMA calcula las señales en vivo y en backtest con la misma función; un test lo comprueba con velas fijas.
+
+> [!NOTE]
+> Con las reglas actuales, al terminar esta fase **el bot no abrirá ninguna operación**: todo seguirá en SOMBRA. Eso es correcto. La fase 5 es la que puede cambiarlo, y si quieres verlo operar ya en demo, mira la decisión 1.
+
+### Fase 5 · Investigación continua (sesiones recurrentes)
+
+La única forma de que el bot llegue a operar con dinero es encontrar ventaja.
+
+- Tarea semanal automática: `forward.py run` más un resumen por Telegram del avance y la significancia acumulada.
+- **H-B tiene un problema de muestra.** Da 1 operación al mes por símbolo; con 5 símbolos, 3 meses dejan unas 15 operaciones, que no deciden nada. La palanca con más respaldo publicado es **ampliar el universo**. El momentum de series temporales se documenta en carteras diversificadas de decenas de mercados (Moskowitz, Ooi y Pedersen 2012). Propuesta: registrar **H-B2** (intento 23) con la misma regla sobre 15-25 símbolos de MT5 (FX mayores y cruces, índices, metales, energía) y su criterio fijado antes de mirar los datos.
+- Cada idea nueva pasa por `python -m research.lab` y suma al contador de intentos (constitución 3).
+- Revisión trimestral: qué etapas suben, cuáles bajan y qué se descarta.
+
+**Hecho cuando** sea un hábito: no tiene fin. Una estrategia sale de aquí hacia ENSAYO_DEMO solo si pasa su puerta.
+
+### Fase 6 · Infraestructura 24/5 (1 sesión más la contratación)
+
+- Opción A, **este PC**: gratis. Requiere desactivar la suspensión, tener un SAI si hay cortes, el inicio de sesión automático de Windows y aceptar huecos cuando el PC se apague.
+- Opción B, **VPS Windows** cerca del servidor del broker: unos 10-30 USD al mes. La guía ya existe en [docs/vps.md](vps.md) (Autologon, tarea al iniciar sesión, Tailscale serve y claves del motor). Falta que use el watchdog de la fase 1 en lugar del bucle del `.bat`.
+- Ver desde el móvil: ya resuelto de dos formas. La clave del celular lee una foto publicada en Vercel, y las claves del motor sirven con Tailscale en el VPS. Nunca un túnel público.
+- Copia diaria de `quant_terminal.db`.
+
+Criterio: EL SISTEMA reporta en el resumen diario el porcentaje de tiempo en marcha de la semana, con un objetivo ≥ 99 % en horario de mercado.
+
+### Fase 7 · Paso a dinero real (solo si una etapa lo gana)
+
+No se planifica por fecha. Se activa cuando una estrategia completa ENSAYO_DEMO.
+
+- Primero la cuenta real con el mínimo y REAL_MICRO al 0,25 %.
+- Se compara el deslizamiento y los costes reales contra demo, porque los spreads de demo suelen ser menores.
+- Tienes un botón de apagado total (`/pausar` y el kill switch) y lo pruebas antes del primer día.
+
+---
+
+## Decisiones que son tuyas
+
+1. **Modo ensayo en demo.** La constitución 1 prohíbe el auto-trading sin ventaja demostrada, **también en demo**. Propongo enmendarla así: *«…salvo en cuenta demo, en la etapa ENSAYO_DEMO, para medir la ejecución»*. Así el bot puede operar solo desde la fase 4 en tu demo 114125612 y medir deslizamiento, rechazos y comportamiento real sin arriesgar dinero. Recomiendo que sí.
+2. **Dónde corre:** este PC al principio y VPS cuando haya algo que operar. Recomiendo empezar aquí.
+3. **Comandos de Telegram:** solo lectura más pausa (recomendado) o también cierre de posiciones del bot. Abrir operaciones desde el chat queda fuera en cualquier caso.
+
+## Calendario orientativo
+
+| Semana | Fases |
+|---|---|
+| 1 | 0 y 1 |
+| 2 | 2 y 3 |
+| 3-4 | 4 y registro de H-B2 |
+| Desde la 4 | 5 (continua) y 6 cuando haga falta |
+| Sin fecha | 7, condicionada a la evidencia |
+
+## Fuentes
+
+- [Reglas del VPS de MQL5: sin DLL](https://www.mql5.com/en/vps/rules) · [MQL5 VPS no admite Python](https://www.mql5.com/en/forum/509181)
+- [Moskowitz, Ooi y Pedersen: Time Series Momentum](https://fairmodel.econ.yale.edu/ec439/jpde.pdf)
+- [Bailey y López de Prado: The Deflated Sharpe Ratio](https://papers.ssrn.com/abstract=2460551)
+- Repositorio de referencia: [leonardeco/BOT-IQ](https://github.com/leonardeco/BOT-IQ) (watchdog, tarea de Windows, Telegram y regla estricta)

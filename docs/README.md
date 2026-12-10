@@ -10,6 +10,8 @@
 - [Arquitectura](arquitectura.md): componentes, flujo de datos y archivos.
 - [API del motor](api.md): referencia de endpoints.
 - [Despliegue](despliegue.md): GitHub, Vercel, CI e integraciones posibles.
+- [Plan del bot automático](plan-bot-automatico.md): fases para que el motor opere solo y desatendido.
+- [ADR 0001](adr/0001-bot-python-mas-ea-guardian.md): por qué el cerebro sigue en Python y un EA MQL5 solo protege.
 
 ## Para investigar
 
