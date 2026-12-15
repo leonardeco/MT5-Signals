@@ -183,8 +183,15 @@ def test_sample_equity_every_five_minutes_and_only_with_real_data(monkeypatch):
     assert main.sample_equity(1_000.0 + main.EQUITY_SAMPLE_SECONDS) and len(saved) == 2
 
 
-def test_cloud_payload_carries_the_equity_series(monkeypatch):
+def test_cloud_payload_carries_the_equity_series(monkeypatch, tmp_path):
     import main
+    import database
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    # Bitácora temporal: el payload lee trade_records y en GitHub no existe quant_terminal.db (regresión del 15-dic)
+    eng = create_engine(f"sqlite:///{tmp_path / 'payload.db'}")
+    database.Base.metadata.create_all(bind=eng)
+    monkeypatch.setattr(main, "SessionLocal", sessionmaker(bind=eng))
     monkeypatch.setattr(main, "recent_equity", lambda hours: [{"ts": "2026-12-10T18:00:00+00:00", "balance": 1.0, "equity": 2.0}])
     monkeypatch.setattr(main, "latest_market", {"strategies": {}})
     payload = main.build_cloud_payload()
