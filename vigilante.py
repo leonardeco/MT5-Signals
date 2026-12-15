@@ -46,6 +46,8 @@ MT5_DOWN_ALERT_SECONDS = 600
 CHECK_EVERY_SECONDS = 5
 STOP_TIMEOUT_SECONDS = 30
 OTHER_MOTOR_RECHECK_SECONDS = 30
+SUSPEND_GAP_SECONDS = 4 * CHECK_EVERY_SECONDS   # un bucle normal tarda ~5 s: más es que el PC estuvo suspendido
+RESUME_GRACE_SECONDS = 120   # tras despertar, el motor necesita unos segundos para volver a escribir su latido
 BACKOFF_SECONDS = (5, 10, 20, 40, 80, 120)
 
 for _stream in (sys.stdout, sys.stderr):  # consola cp1252: sin esto un emoji tumbaría el hilo del log
@@ -216,9 +218,17 @@ def run() -> int:
     waiting_other = False
     mt5_down_since: Optional[float] = None
     mt5_alerted = False
+    last_tick: Optional[float] = None
+    resume_grace_until = 0.0
     try:
         while True:
             now = time.time()
+            gap = bot_runtime.suspend_gap(now, last_tick, SUSPEND_GAP_SECONDS)
+            last_tick = now
+            if gap:
+                # El PC estuvo suspendido (o congelado): el latido viejo no significa que el motor esté colgado
+                resume_grace_until = now + RESUME_GRACE_SECONDS
+                logger.info("El PC estuvo suspendido ~%.0f min: no se reinicia el motor por el latido viejo.", gap / 60)
             if STOP_VIGILANTE_FILE.exists():
                 if proc:
                     stop_motor(proc, "parada solicitada")
@@ -250,7 +260,7 @@ def run() -> int:
             problem = None
             if code is not None:
                 problem = f"el motor terminó (código {code})"
-            elif overdue > 0:
+            elif overdue > 0 and now >= resume_grace_until:
                 problem = f"el motor no da señales desde hace {overdue + STALE_SECONDS:.0f} s (colgado)"
                 kill_motor(proc)
 

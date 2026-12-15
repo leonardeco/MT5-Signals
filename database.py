@@ -5,6 +5,15 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 import MetaTrader5 as mt5
 
 from journal import finalize_closed_trade
+from bot_runtime import server_epoch_to_utc
+
+# Desfase del servidor del broker respecto a UTC (horas). main.py lo mantiene al día con ticks frescos y lo guarda.
+SERVER_UTC_OFFSET_H = 2
+
+
+def set_server_offset(hours: int) -> None:
+    global SERVER_UTC_OFFSET_H
+    SERVER_UTC_OFFSET_H = int(hours)
 
 DATABASE_URL = "sqlite:///./quant_terminal.db"
 
@@ -224,7 +233,8 @@ def sync_open_trades_with_mt5_history(db):
                     trade.status = "CLOSED"
                     trade.profit = round(total_profit, 2)
                     trade.close_price = close_deal.price
-                    trade.close_time = datetime.fromtimestamp(close_deal.time)
+                    # La hora del deal es «hora del servidor codificada como UTC», no la hora local del PC
+                    trade.close_time = server_epoch_to_utc(close_deal.time, SERVER_UTC_OFFSET_H)
                     finalize_closed_trade(trade, deals, mt5)
                     _missing_since.pop(trade.ticket, None)
                 elif should_give_up_on_history(trade.ticket, datetime.utcnow()):

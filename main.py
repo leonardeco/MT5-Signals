@@ -43,7 +43,7 @@ from quant_bot_copilot import QuantBotCopilot
 from database import (
     init_db, SessionLocal, TradeRecord, KillSwitchEvent,
     log_strong_signal_if_new, sync_open_trades_with_mt5_history, load_setting, save_setting,
-    add_equity_sample, recent_equity
+    add_equity_sample, recent_equity, set_server_offset
 )
 
 WATCHLIST = ["XAUUSD", "EURUSD", "GBPUSD", "US100", "USDJPY"]
@@ -73,6 +73,8 @@ strategy_stages: dict = estrategias.normalize(None)
 _strategy_live: dict = {}   # estrategia -> estadísticas en vivo desde que entró en su etapa (se recalcula cada minuto)
 RULES_CHECK_SECONDS = 6 * 3600
 _last_periodic_check = 0.0
+guardian_watch = bot_runtime.DownWatcher(grace=600, repeat=6 * 3600)
+_server_offset_h = 2
 EQUITY_SAMPLE_SECONDS = 300
 EQUITY_SENT_HOURS = 36   # se reenvían las últimas 36 h en cada sincronización: el «upsert» las ignora si ya están
 _last_equity_sample = 0.0
@@ -148,6 +150,15 @@ def refresh_account_state(force: bool = False) -> dict:
         print(f"[Cuenta] No se pudo leer: {e}")
         return account_state
     new_state["guardian"] = guardian.read_status(_common_files_dir, now)
+    update_server_offset(now)
+    # Aviso por Telegram si el EA Guardián lleva más de 10 min caído (antes solo quedaba en el panel y en /estado)
+    verdict = guardian_watch.update(bool(new_state["guardian"]["alive"]), now)
+    if verdict == "caido":
+        notifier.notify(f"🛡️ El EA Guardián lleva {guardian_watch.minutes_down(now):.0f} min sin funcionar. El bot sigue "
+                        "operando y el motor mueve el breakeven como respaldo, pero falta el kill switch independiente. "
+                        "En MetaTrader, arrastra GuardianSenales a un gráfico (guía de uso).")
+    elif verdict == "recuperado":
+        notifier.notify("🛡️ El EA Guardián vuelve a estar activo.")
     if not new_state["guardian"]["alive"]:
         new_state["warnings"].append(
             "El EA Guardián no está activo en MetaTrader: el breakeven de la pata TP2 depende de que el motor siga en marcha."
@@ -159,6 +170,28 @@ def refresh_account_state(force: bool = False) -> dict:
             bot_copilot.log_event(f"⚠️ {w}", "CRITICAL")
     account_state = new_state
     return account_state
+
+
+def update_server_offset(now: float) -> None:
+    """Mantiene al día el desfase del servidor (para convertir las horas de MT5 a UTC): usa ticks frescos de los
+    símbolos vigilados, nunca cambia con el mercado cerrado y se guarda para el siguiente arranque."""
+    global _server_offset_h
+    try:
+        ticks = []
+        for sym in WATCHLIST:
+            broker = resolve_symbol(sym)
+            tick = mt5.symbol_info_tick(broker) if broker else None
+            if tick:
+                ticks.append(tick.time)
+        new = bot_runtime.estimate_server_offset_hours(ticks, now, previous=_server_offset_h)
+    except Exception as e:
+        print(f"[Hora] No se pudo estimar el desfase del servidor: {e}")
+        return
+    if new is not None and new != _server_offset_h:
+        _server_offset_h = new
+        save_setting("server_offset_h", new)
+        bot_copilot.log_event(f"🕒 Desfase del servidor del broker: UTC{new:+d}", "SYSTEM")
+    set_server_offset(_server_offset_h)
 
 
 def set_paused(paused: bool, source: str) -> str:
@@ -1047,7 +1080,7 @@ def resolve_startup_mode(saved_mode: Optional[str], parity_migrated: bool) -> tu
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _instance_lock, auto_trading_enabled, bot_paused
+    global _instance_lock, auto_trading_enabled, bot_paused, _server_offset_h
     # Antes de tocar MT5: uvicorn arranca el escáner antes de ocupar su puerto, y un segundo motor operaría
     _instance_lock = bot_runtime.acquire_instance_lock()
     if _instance_lock is None:
@@ -1058,6 +1091,8 @@ async def lifespan(app: FastAPI):
     init_db()
     auto_trading_enabled = bool(load_setting("autotrading", False))
     bot_paused = bool(load_setting("paused", False))
+    _server_offset_h = int(load_setting("server_offset_h", 2))
+    set_server_offset(_server_offset_h)
     strategy_stages.update(estrategias.normalize(load_setting("etapas")))
     startup_mode, needs_migration_save = resolve_startup_mode(
         load_setting("bot_mode"), bool(load_setting("paridad_55_aplicada", False))

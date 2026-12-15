@@ -160,3 +160,65 @@ def backup_database(src: Path, dest_dir: Path = BACKUP_DIR, day: Optional[str] =
         except OSError:
             pass
     return dest
+
+
+# ---------------------------------------------------------------- piezas de la revisión del 15-dic-2026
+
+class DownWatcher:
+    """Avisa cuando algo lleva caído más de `grace` segundos, lo repite cada `repeat` y avisa al recuperarse.
+
+    update(alive, now) devuelve "caido", "recuperado" o None. No avisa por caídas breves (un reinicio de MetaTrader
+    recarga el EA en menos de un minuto)."""
+
+    def __init__(self, grace: float = 600.0, repeat: float = 6 * 3600.0):
+        self.grace, self.repeat = grace, repeat
+        self.down_since: Optional[float] = None
+        self.alerted_at: Optional[float] = None
+
+    def minutes_down(self, now: float) -> float:
+        return 0.0 if self.down_since is None else (now - self.down_since) / 60.0
+
+    def update(self, alive: bool, now: float) -> Optional[str]:
+        if alive:
+            was_alerted = self.alerted_at is not None
+            self.down_since = self.alerted_at = None
+            return "recuperado" if was_alerted else None
+        if self.down_since is None:
+            self.down_since = now
+        if now - self.down_since >= self.grace and (self.alerted_at is None or now - self.alerted_at >= self.repeat):
+            self.alerted_at = now
+            return "caido"
+        return None
+
+
+def suspend_gap(now: float, last_tick: Optional[float], threshold: float) -> float:
+    """Segundos que el proceso estuvo sin ejecutarse (PC suspendido o congelado). 0 si el bucle va con normalidad."""
+    if last_tick is None:
+        return 0.0
+    gap = now - last_tick
+    return gap if gap > threshold else 0.0
+
+
+def estimate_server_offset_hours(tick_times: list[float], now: float, previous: Optional[int] = None) -> Optional[int]:
+    """Desfase horario del servidor del broker respecto a UTC, en horas enteras, a partir de la hora de varios ticks.
+
+    MT5 entrega todas las horas como «hora del servidor codificada como UTC» (en MetaQuotes-Demo, UTC+2 o +3). Solo
+    sirve un tick FRESCO: tick.time − hora actual cae a segundos de un número entero de horas. Con el mercado cerrado
+    los ticks son viejos y el resultado no es fiable, así que se exige que al menos dos símbolos coincidan y, si no,
+    se devuelve `previous` (el último valor bueno)."""
+    votes: dict[int, int] = {}
+    for t in tick_times:
+        if not t:
+            continue
+        raw = t - now
+        hours = round(raw / 3600)
+        if abs(raw - hours * 3600) <= 90 and -12 <= hours <= 14:
+            votes[hours] = votes.get(hours, 0) + 1
+    best = max(votes.items(), key=lambda kv: kv[1], default=None)
+    return best[0] if best and best[1] >= 2 else previous
+
+
+def server_epoch_to_utc(epoch: float, offset_hours: int):
+    """Hora de MT5 (servidor codificada como UTC) → datetime UTC sin zona, como guarda la bitácora."""
+    from datetime import datetime, timedelta, timezone
+    return datetime.fromtimestamp(epoch, timezone.utc).replace(tzinfo=None) - timedelta(hours=offset_hours)

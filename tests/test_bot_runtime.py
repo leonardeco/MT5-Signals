@@ -253,3 +253,54 @@ def test_heartbeat_age_is_fresh_after_write(tmp_path):
     start = time.time()
     bot_runtime.write_heartbeat(path, mt5_connected=False)
     assert bot_runtime.heartbeat_overdue(bot_runtime.read_heartbeat(path), start - 1, time.time(), 180, 120) < 0
+
+
+# ---------------------------------------------------------------- revisión del 15-dic-2026
+
+def test_down_watcher_waits_alerts_repeats_and_reports_recovery():
+    w = bot_runtime.DownWatcher(grace=600, repeat=3600)
+    assert w.update(False, 0) is None                 # recién caído: puede ser un reinicio de MetaTrader
+    assert w.update(False, 599) is None
+    assert w.update(False, 600) == "caido"
+    assert w.update(False, 1200) is None              # no se repite enseguida
+    assert w.update(False, 4200) == "caido"           # sí cada `repeat`
+    assert w.update(True, 4300) == "recuperado" and w.down_since is None
+    assert w.update(True, 4400) is None
+
+
+def test_down_watcher_short_blip_never_alerts():
+    w = bot_runtime.DownWatcher(grace=600)
+    assert w.update(False, 0) is None and w.update(True, 60) is None and w.update(False, 100) is None
+
+
+def test_suspend_gap_detects_a_sleeping_pc():
+    assert bot_runtime.suspend_gap(1000, None, 20) == 0
+    assert bot_runtime.suspend_gap(1005, 1000, 20) == 0            # bucle normal de 5 s
+    assert bot_runtime.suspend_gap(1000 + 18_768, 1000, 20) == 18_768   # el hueco real de 5,2 h del 15-dic
+
+
+def test_server_offset_needs_fresh_ticks_from_two_symbols():
+    now = 1_800_000_000.0
+    fresh = lambda h, age=3: now + h * 3600 - age
+    assert bot_runtime.estimate_server_offset_hours([fresh(2), fresh(2, 1), fresh(2, 40)], now, previous=9) == 2
+    assert bot_runtime.estimate_server_offset_hours([fresh(3), fresh(3)], now) == 3             # horario de verano
+    assert bot_runtime.estimate_server_offset_hours([fresh(2)], now, previous=2) == 2           # un solo voto: se conserva
+    stale = [now + 2 * 3600 - 7 * 3600 - 1234, now + 2 * 3600 - 49 * 3600 - 777]               # mercado cerrado
+    assert bot_runtime.estimate_server_offset_hours(stale, now, previous=2) == 2
+    assert bot_runtime.estimate_server_offset_hours([], now) is None
+
+
+def test_server_epoch_to_utc_matches_the_real_trades_of_14_dec():
+    """El 14-dic el cierre de la pata TP1 de USDJPY salió a las 16:34 en la bitácora, antes de abrirse (17:53 UTC)."""
+    from datetime import datetime
+    # MT5 entrega 21:34:00 «del servidor» (UTC+2) como epoch; en UTC real son las 19:34:00
+    epoch = datetime(2026, 12, 14, 21, 34, 0).replace(tzinfo=__import__("datetime").timezone.utc).timestamp()
+    assert bot_runtime.server_epoch_to_utc(epoch, 2) == datetime(2026, 12, 14, 19, 34, 0)
+    assert bot_runtime.server_epoch_to_utc(epoch, 2) > datetime(2026, 12, 14, 17, 53, 59)
+
+
+def test_vigilante_does_not_restart_during_the_resume_grace(monkeypatch):
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "vigilante.py"),
+               encoding="utf-8").read()
+    assert "suspend_gap" in src and "resume_grace_until" in src and "elif overdue > 0 and now >= resume_grace_until" in src
+    assert vigilante.RESUME_GRACE_SECONDS >= 60 and vigilante.SUSPEND_GAP_SECONDS > vigilante.CHECK_EVERY_SECONDS

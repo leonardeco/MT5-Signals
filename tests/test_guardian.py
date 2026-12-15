@@ -184,3 +184,27 @@ def test_risk_reset_endpoint_also_resets_the_guardian(monkeypatch, tmp_path):
     r = TestClient(main.app).post("/risk/reset", headers={"origin": "http://localhost:5180"})
     assert r.status_code == 200
     assert (tmp_path / guardian.RESET_NAME).read_text(encoding="ascii") == date.today().strftime("%Y%m%d")
+
+
+def test_motor_alerts_on_telegram_when_the_guardian_stays_down(monkeypatch):
+    import bot_runtime
+    sent = []
+    monkeypatch.setattr(main, "notifier", SimpleNamespace(notify=lambda t, key=None: sent.append(t) or True, enabled=True))
+    monkeypatch.setattr(main, "guardian_watch", bot_runtime.DownWatcher(grace=600, repeat=3600))
+    monkeypatch.setattr(main, "update_server_offset", lambda now: None)
+    monkeypatch.setattr(main, "_account_checked_at", 0.0)
+    status = {"alive": False, "locked": False}
+    monkeypatch.setattr(main.guardian, "read_status", lambda d, now: dict(status))
+    monkeypatch.setattr(main.mt5, "account_info", lambda: None)
+    monkeypatch.setattr(main.mt5, "terminal_info", lambda: None)
+    clock = {"t": 10_000.0}
+    monkeypatch.setattr(main.time, "time", lambda: clock["t"])
+    main.refresh_account_state(force=True)
+    assert sent == []                                       # recién caído
+    clock["t"] += 601
+    main.refresh_account_state(force=True)
+    assert len(sent) == 1 and "EA Guardián lleva" in sent[0] and "arrastra GuardianSenales" in sent[0]
+    status["alive"] = True
+    clock["t"] += 60
+    main.refresh_account_state(force=True)
+    assert "vuelve a estar activo" in sent[-1]

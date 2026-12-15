@@ -104,7 +104,15 @@ Después, en MetaTrader:
 4. Enciende el botón **Algo Trading** de la barra superior. Con él encendido, el motor también puede enviar órdenes
    automáticas, pero solo si el auto-trading está activado y el par pasa su puerta.
 
-Para comprobarlo, `/estado` en Telegram dice «EA Guardián activo». Si no está activo, el motor lo avisa.
+Para comprobarlo, `/estado` en Telegram dice «EA Guardián activo». Si el EA lleva **más de 10 minutos caído**, el
+motor te avisa por Telegram (y de nuevo cada 6 horas, hasta que vuelva). Un reinicio normal de MetaTrader no avisa.
+
+Al reiniciarse MetaTrader, el EA no siempre se recarga solo. Después de adjuntarlo, guarda el perfil en
+*File > Profiles > Save As…* para que se restaure.
+
+**Que el PC no se duerma.** Mientras duerme, el bot no opera. En este PC el sueño y la hibernación enchufado están en
+«nunca» (`powercfg /change standby-timeout-ac 0` y `hibernate-timeout-ac 0`). Si el vigilante detecta que el PC estuvo
+suspendido, no reinicia el motor por el latido viejo: da dos minutos de margen y lo anota en `logs\vigilante.log`.
 
 ## Avisos en el móvil (Telegram)
 

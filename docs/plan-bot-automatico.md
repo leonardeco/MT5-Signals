@@ -269,6 +269,13 @@ Cómo quedó:
   - la pausa se aplicó en 6 s y la reanudación en 61 s.
 - El README se reestructuró para describir el bot completo.
 
+### Revisión del 15-dic-2026
+
+Primera revisión con operaciones reales en la demo: 3 planes el 14-dic (+510, −976 y +503 USD; la cuenta quedó en 100 037,96). Los mecanismos (dos patas, parcial, breakeven, cierre por stop) funcionaron. Hallazgos y arreglos:
+- **El EA Guardián llevaba 5 días caído sin que nadie lo notara:** el motor solo lo anotaba en el panel. Ahora avisa por Telegram a los 10 minutos.
+- **El PC se suspendía a las 2 horas sin uso,** con huecos de 5,2 y 1,6 horas el 15-dic. Se desactivó el sueño enchufado y el vigilante ya no reinicia el motor al despertar.
+- **Las horas de cierre de la bitácora estaban desplazadas 3 horas** (usaban la hora local del PC en vez de la del servidor del broker). Corregido, y las 6 filas existentes reparadas con copia previa.
+
 ## Decisiones (aprobadas el 10-dic-2026)
 
 1. **Modo ensayo en demo: sí.** La [constitución 1](constitution.md) queda enmendada: en cuenta demo, una estrategia en ENSAYO_DEMO puede operar sola para medir la ejecución. En cuenta real nunca opera sin pasar la puerta. Se aplica desde la fase 4, en la demo 116947655.
