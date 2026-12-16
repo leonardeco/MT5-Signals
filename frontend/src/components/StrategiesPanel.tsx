@@ -11,10 +11,10 @@ const STAGE_LABEL: Record<StrategyStage, string> = {
 };
 
 const STAGE_COLOR: Record<StrategyStage, string> = {
-  SOMBRA: '#94a3b8',
-  ENSAYO_DEMO: '#38bdf8',
-  REAL_MICRO: '#f59e0b',
-  REAL: '#10b981',
+  SOMBRA: '#A3B1B8',
+  ENSAYO_DEMO: '#D9B36B',
+  REAL_MICRO: '#F2A65A',
+  REAL: '#5FCFA0',
 };
 
 const NEXT: Record<StrategyStage, StrategyStage | null> = {
@@ -62,7 +62,7 @@ export const StrategiesPanel: React.FC<Props> = ({ strategies, readOnly, onMessa
   return (
     <div className="glass-panel" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Layers size={18} color="#38bdf8" />
+        <Layers size={18} color="#D9B36B" />
         <h2 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Estrategias y etapas</h2>
       </div>
       <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>

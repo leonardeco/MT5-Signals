@@ -33,7 +33,7 @@ interface ForwardResponse {
 }
 
 const fmtR = (r?: number | null) => (r == null ? '—' : `${r >= 0 ? '+' : ''}${r.toFixed(3)}R`);
-const rColor = (r?: number | null) => ((r ?? 0) > 0 ? '#10b981' : (r ?? 0) < 0 ? '#ef4444' : 'var(--text-secondary)');
+const rColor = (r?: number | null) => ((r ?? 0) > 0 ? '#5FCFA0' : (r ?? 0) < 0 ? '#F27A72' : 'var(--text-secondary)');
 
 const LABELS: Record<string, string> = {
   MOTOR: 'Motor de señales (intradía)',
@@ -73,7 +73,7 @@ export const ForwardPanel: React.FC<{ onMessage: (msg: string) => void }> = ({ o
     <div className="glass-panel" style={{ padding: '18px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '12px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Snowflake size={18} color="#38bdf8" />
+          <Snowflake size={18} color="#D9B36B" />
           <h2 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Prueba a futuro en sombra (sin operar)</h2>
         </div>
         <button
@@ -98,7 +98,7 @@ export const ForwardPanel: React.FC<{ onMessage: (msg: string) => void }> = ({ o
       </div>
 
       {changed.length > 0 && (
-        <div style={{ fontSize: '0.72rem', color: '#fca5a5', marginBottom: '10px' }}>
+        <div style={{ fontSize: '0.72rem', color: '#F8B4AE', marginBottom: '10px' }}>
           ⚠️ Las reglas cambiaron después de congelar ({changed.join(', ')}): este resultado ya no es una prueba limpia.
         </div>
       )}
@@ -150,7 +150,7 @@ export const ForwardPanel: React.FC<{ onMessage: (msg: string) => void }> = ({ o
           <b>H-B en sombra ahora</b> (señal informativa, no se opera):{' '}
           {Object.entries(r['H-B_posiciones_en_sombra']).map(([sym, p]) => (
             <span key={sym} style={{ marginRight: '12px' }}>
-              {sym} <span style={{ color: p.direccion === 'BUY' ? '#10b981' : '#ef4444', fontWeight: 700 }}>{p.direccion}</span>{' '}
+              {sym} <span style={{ color: p.direccion === 'BUY' ? '#5FCFA0' : '#F27A72', fontWeight: 700 }}>{p.direccion}</span>{' '}
               desde {p.desde} @ {p.entrada} · quedan {p.sesiones_restantes} sesiones
             </span>
           ))}

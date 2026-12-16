@@ -7,12 +7,12 @@ import {
 } from 'lucide-react';
 
 const STATE_META: Record<string, { label: string; color: string; hint: string }> = {
-  PREPARANDO: { label: 'PREPARANDO', color: '#38bdf8', hint: 'Esperando que el precio llegue a la zona' },
-  EN_ZONA: { label: 'EN ZONA', color: '#f59e0b', hint: 'Precio en la zona: esperando gatillo en M5' },
-  ACTIVADA: { label: 'ACTIVADA', color: '#10b981', hint: 'Gatillo confirmado: entrada a mercado ahora' },
-  EXPIRADA: { label: 'EXPIRADA', color: '#64748b', hint: 'Ventana de entrada cerrada' },
-  INVALIDADA: { label: 'INVALIDADA', color: '#ef4444', hint: 'El precio rompió el nivel de invalidación' },
-  DESCARTADA: { label: 'DESCARTADA', color: '#a855f7', hint: 'El plan no cumple las reglas de riesgo' },
+  PREPARANDO: { label: 'PREPARANDO', color: '#D9B36B', hint: 'Esperando que el precio llegue a la zona' },
+  EN_ZONA: { label: 'EN ZONA', color: '#F2A65A', hint: 'Precio en la zona: esperando gatillo en M5' },
+  ACTIVADA: { label: 'ACTIVADA', color: '#5FCFA0', hint: 'Gatillo confirmado: entrada a mercado ahora' },
+  EXPIRADA: { label: 'EXPIRADA', color: '#7E8E96', hint: 'Ventana de entrada cerrada' },
+  INVALIDADA: { label: 'INVALIDADA', color: '#F27A72', hint: 'El precio rompió el nivel de invalidación' },
+  DESCARTADA: { label: 'DESCARTADA', color: '#A99BD6', hint: 'El plan no cumple las reglas de riesgo' },
 };
 
 const fmtCountdown = (secs?: number) => {
@@ -23,7 +23,7 @@ const fmtCountdown = (secs?: number) => {
 };
 
 const fmtR = (r: number) => `${r >= 0 ? '+' : ''}${r.toFixed(2)}R`;
-const rColor = (r?: number) => ((r ?? 0) > 0 ? '#10b981' : '#ef4444');
+const rColor = (r?: number) => ((r ?? 0) > 0 ? '#5FCFA0' : '#F27A72');
 
 // Mismo criterio que history_allows_auto en main.py
 const EDGE_RULE = 'ambos tramos del backtest ≥ +0.05R con ≥ 30 ops cada uno y t ≥ 2';
@@ -40,7 +40,7 @@ const fmtMoney = (v?: number) =>
   v == null ? '–' : `${v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`;
 
 const checkIcon = (ok: boolean | null) =>
-  ok === true ? <Check size={11} color="#10b981" /> : ok === false ? <X size={11} color="#ef4444" /> : <CircleHelp size={11} color="#64748b" />;
+  ok === true ? <Check size={11} color="#5FCFA0" /> : ok === false ? <X size={11} color="#F27A72" /> : <CircleHelp size={11} color="#7E8E96" />;
 
 const ChecklistView: React.FC<{ items: ChecklistItem[] }> = ({ items }) => (
   <div className="check-grid">
@@ -92,9 +92,9 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
   const sorted = sortSignals(signals);
   const count = (st: string) => signals.filter((s) => s.direction !== 'NEUTRAL' && s.state === st).length;
   const counts = [
-    { n: count('ACTIVADA'), label: 'activadas', color: '#10b981' },
-    { n: count('EN_ZONA'), label: 'en zona', color: '#f59e0b' },
-    { n: count('PREPARANDO'), label: 'preparando', color: '#38bdf8' },
+    { n: count('ACTIVADA'), label: 'activadas', color: '#5FCFA0' },
+    { n: count('EN_ZONA'), label: 'en zona', color: '#F2A65A' },
+    { n: count('PREPARANDO'), label: 'preparando', color: '#D9B36B' },
   ];
 
   const handleExecute = async (sig: TradingSignal, e: React.MouseEvent) => {
@@ -156,10 +156,10 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
         demoAutoActive ? (
           <div className="signal-warn" style={{
             display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '12px', padding: '10px 12px',
-            borderRadius: '8px', fontSize: '0.74rem', lineHeight: 1.45, color: '#a7f3d0',
-            background: 'rgba(16, 185, 129, 0.10)', border: '1px solid rgba(16, 185, 129, 0.35)',
+            borderRadius: '8px', fontSize: '0.74rem', lineHeight: 1.45, color: '#A9E8CE',
+            background: 'rgba(95,207,160,0.10)', border: '1px solid rgba(95,207,160,0.35)',
           }}>
-            <CheckCircle size={15} style={{ flexShrink: 0, marginTop: '1px', color: '#10b981' }} />
+            <CheckCircle size={15} style={{ flexShrink: 0, marginTop: '1px', color: '#5FCFA0' }} />
             <span style={{ minWidth: 0 }}>
               <strong>Ensayo Demo Activo (Operando Solo).</strong> El motor ejecuta automáticamente las entradas{' '}
               <b>ACTIVADAS</b> en horario de mercado (L–V 02:00 a 16:00 COL) con riesgo del 1 %, parcial TP1, breakeven
@@ -169,8 +169,8 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
         ) : (
           <div className="signal-warn" style={{
             display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '12px', padding: '10px 12px',
-            borderRadius: '8px', fontSize: '0.74rem', lineHeight: 1.45, color: '#fcd34d',
-            background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)',
+            borderRadius: '8px', fontSize: '0.74rem', lineHeight: 1.45, color: '#F6C48A',
+            background: 'rgba(242,166,90,0.08)', border: '1px solid rgba(242,166,90,0.3)',
           }}>
             <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '1px' }} />
             <span style={{ minWidth: 0 }}>
@@ -194,7 +194,7 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
             const isNeutral = sig.direction === 'NEUTRAL';
 
             // Color neutro: el score no ordena la calidad de las señales en el backtest
-            const scoreColor = '#cbd5e1';
+            const scoreColor = '#C7D2D7';
 
             return (
               <div
@@ -203,13 +203,13 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                 style={{
                   background: isSelected ? 'var(--bg-card-hover)' : 'var(--bg-inset)',
                   border: isSelected
-                    ? '1px solid rgba(56, 189, 248, 0.4)'
+                    ? '1px solid rgba(217,179,107,0.4)'
                     : '1px solid var(--border-subtle)',
                   borderLeft: isBuy
-                    ? '4px solid #10b981'
+                    ? '4px solid #5FCFA0'
                     : isSell
-                    ? '4px solid #ef4444'
-                    : '4px solid #64748b',
+                    ? '4px solid #F27A72'
+                    : '4px solid #7E8E96',
                   borderRadius: '10px',
                   padding: '14px 16px',
                   cursor: 'pointer',
@@ -220,7 +220,7 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                 {/* Header row: Symbol, Direction Badge, Score */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#ffffff' }}>
+                    <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#EAF0F2' }}>
                       {sig.symbol}
                     </span>
 
@@ -234,16 +234,16 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                         fontSize: '0.72rem',
                         fontWeight: 700,
                         background: isBuy
-                          ? 'rgba(16, 185, 129, 0.15)'
+                          ? 'rgba(95,207,160,0.15)'
                           : isSell
-                          ? 'rgba(239, 68, 68, 0.15)'
-                          : 'rgba(100, 116, 139, 0.15)',
-                        color: isBuy ? '#10b981' : isSell ? '#ef4444' : '#94a3b8',
+                          ? 'rgba(242,122,114,0.15)'
+                          : 'rgba(126,142,150,0.15)',
+                        color: isBuy ? '#5FCFA0' : isSell ? '#F27A72' : '#A3B1B8',
                         border: isBuy
-                          ? '1px solid rgba(16, 185, 129, 0.3)'
+                          ? '1px solid rgba(95,207,160,0.3)'
                           : isSell
-                          ? '1px solid rgba(239, 68, 68, 0.3)'
-                          : '1px solid rgba(100, 116, 139, 0.3)',
+                          ? '1px solid rgba(242,122,114,0.3)'
+                          : '1px solid rgba(126,142,150,0.3)',
                       }}
                     >
                       {isBuy && <ArrowUpRight size={13} />}
@@ -254,7 +254,7 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
 
                     {!isNeutral && sig.trend_12m && (() => {
                       const withTrend = sig.trend_12m.direction === sig.direction;
-                      const c = withTrend ? '#34d399' : '#f59e0b';
+                      const c = withTrend ? '#5FCFA0' : '#F2A65A';
                       return (
                         <span className="chip" style={{ color: c, borderColor: `${c}66` }}
                           title={`Retorno de 12 meses en D1: ${sig.trend_12m.return_pct}%. Es la medida de H-B, la única hipótesis con resultado positivo tras costes (+0.067R, t 2.22), aún sin demostrar.`}>
@@ -275,9 +275,9 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                           borderRadius: '4px',
                           fontSize: '0.65rem',
                           fontWeight: 700,
-                          background: 'rgba(16, 185, 129, 0.2)',
-                          color: '#34d399',
-                          border: '1px solid rgba(52, 211, 153, 0.4)'
+                          background: 'rgba(95,207,160,0.2)',
+                          color: '#5FCFA0',
+                          border: '1px solid rgba(95,207,160,0.4)'
                         }}
                       >
                         <CheckCircle size={10} />
@@ -303,10 +303,10 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                       width: `${sig.score}%`,
                       height: '100%',
                       background: isBuy
-                        ? 'linear-gradient(90deg, #059669, #10b981)'
+                        ? 'linear-gradient(90deg, #3FAE82, #5FCFA0)'
                         : isSell
-                        ? 'linear-gradient(90deg, #dc2626, #ef4444)'
-                        : '#64748b',
+                        ? 'linear-gradient(90deg, #D9605A, #F27A72)'
+                        : '#7E8E96',
                       borderRadius: '2px',
                       transition: 'width 0.3s ease'
                     }}
@@ -328,7 +328,7 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                         </span>
                         <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textAlign: 'right' }}>
                           {sig.state_reason || meta.hint}
-                          {countdown && <span className="num-mono" style={{ marginLeft: '6px', color: '#cbd5e1' }}>⏱ {countdown}</span>}
+                          {countdown && <span className="num-mono" style={{ marginLeft: '6px', color: '#C7D2D7' }}>⏱ {countdown}</span>}
                         </span>
                       </div>
 
@@ -340,25 +340,25 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                           <div style={{ color: 'var(--text-muted)' }}>
                             {sig.entry_type === 'MERCADO' ? 'Entrada (mercado)' : 'Zona de entrada'}
                           </div>
-                          <div className="num-mono" style={{ fontWeight: 700, color: '#f8fafc' }}>
+                          <div className="num-mono" style={{ fontWeight: 700, color: '#EAF0F2' }}>
                             {sig.entry_type === 'MERCADO' ? sig.entry_price : `${sig.zone_low} – ${sig.zone_high}`}
                           </div>
                         </div>
                         <div>
                           <div style={{ color: 'var(--text-muted)' }}>Lote (1%)</div>
-                          <div className="num-mono" style={{ fontWeight: 800, color: '#38bdf8' }}>{sig.recommended_lot} L</div>
+                          <div className="num-mono" style={{ fontWeight: 800, color: '#D9B36B' }}>{sig.recommended_lot} L</div>
                         </div>
                         <div>
                           <div style={{ color: 'var(--text-muted)' }}>Stop Loss</div>
-                          <div className="num-mono" style={{ fontWeight: 700, color: '#ef4444' }}>{sig.sl}</div>
+                          <div className="num-mono" style={{ fontWeight: 700, color: '#F27A72' }}>{sig.sl}</div>
                         </div>
                         <div title={sig.tp1_label}>
                           <div style={{ color: 'var(--text-muted)' }}>TP1 50% ({sig.rr_tp1}R)</div>
-                          <div className="num-mono" style={{ fontWeight: 700, color: '#10b981' }}>{sig.tp1}</div>
+                          <div className="num-mono" style={{ fontWeight: 700, color: '#5FCFA0' }}>{sig.tp1}</div>
                         </div>
                         <div title={sig.tp2_label}>
                           <div style={{ color: 'var(--text-muted)' }}>TP2 ({sig.rr_tp2}R)</div>
-                          <div className="num-mono" style={{ fontWeight: 700, color: '#34d399' }}>{sig.tp}</div>
+                          <div className="num-mono" style={{ fontWeight: 700, color: '#5FCFA0' }}>{sig.tp}</div>
                         </div>
                       </div>
                       <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -367,13 +367,13 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                       {(sig.money || sig.cost_r != null) && (
                         <div className="money-row">
                           {sig.money && <>
-                            <span>Riesgo <b className="num-mono" style={{ color: '#fca5a5' }}>{fmtMoney(sig.money.risk)}</b></span>
-                            {sig.money.tp1 != null && <span>TP1 <b className="num-mono" style={{ color: '#6ee7b7' }}>+{fmtMoney(sig.money.tp1)}</b></span>}
-                            {sig.money.tp2 != null && <span>TP2 <b className="num-mono" style={{ color: '#34d399' }}>+{fmtMoney(sig.money.tp2)}</b></span>}
+                            <span>Riesgo <b className="num-mono" style={{ color: '#F8B4AE' }}>{fmtMoney(sig.money.risk)}</b></span>
+                            {sig.money.tp1 != null && <span>TP1 <b className="num-mono" style={{ color: '#7ADBB4' }}>+{fmtMoney(sig.money.tp1)}</b></span>}
+                            {sig.money.tp2 != null && <span>TP2 <b className="num-mono" style={{ color: '#5FCFA0' }}>+{fmtMoney(sig.money.tp2)}</b></span>}
                           </>}
                           {sig.cost_r != null && (
                             <span title="Spread actual + deslizamiento y comisión de costs.py, dividido por el riesgo del plan">
-                              Coste <b className="num-mono" style={{ color: sig.cost_r > 0.1 ? '#f59e0b' : '#cbd5e1' }}>{sig.cost_r.toFixed(2)}R</b>
+                              Coste <b className="num-mono" style={{ color: sig.cost_r > 0.1 ? '#F2A65A' : '#C7D2D7' }}>{sig.cost_r.toFixed(2)}R</b>
                             </span>
                           )}
                         </div>
@@ -390,9 +390,9 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                         Verificación <span className="num-mono">{sig.checklist_summary.passed}/{sig.checklist_summary.total}</span>
                       </span>
                       {sig.checklist_summary.blockers.length > 0 ? (
-                        <span style={{ color: '#f59e0b', textAlign: 'right' }}>No cumple: {sig.checklist_summary.blockers.join(' · ')}</span>
+                        <span style={{ color: '#F2A65A', textAlign: 'right' }}>No cumple: {sig.checklist_summary.blockers.join(' · ')}</span>
                       ) : (
-                        <span style={{ color: '#34d399' }}>Sin bloqueos</span>
+                        <span style={{ color: '#5FCFA0' }}>Sin bloqueos</span>
                       )}
                     </div>
                     {isSelected && <ChecklistView items={sig.checklist} />}
@@ -420,11 +420,11 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                     )}
                     {sig.auto_eligible === false && (
                       demoAutoActive ? (
-                        <div style={{ color: '#34d399', marginTop: '2px' }}>
+                        <div style={{ color: '#5FCFA0', marginTop: '2px' }}>
                           🤖 Operable automáticamente en Ensayo Demo (cuenta real exige {EDGE_RULE})
                         </div>
                       ) : (
-                        <div style={{ color: '#f59e0b', marginTop: '2px' }}>
+                        <div style={{ color: '#F2A65A', marginTop: '2px' }}>
                           Puerta de dinero real pendiente: exige {EDGE_RULE}
                         </div>
                       )
@@ -436,7 +436,7 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '12px' }}>
                   {sig.reasons.slice(0, 3).map((r, i) => (
                     <div key={i} style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ color: isBuy ? '#10b981' : isSell ? '#ef4444' : '#64748b' }}>•</span>
+                      <span style={{ color: isBuy ? '#5FCFA0' : isSell ? '#F27A72' : '#7E8E96' }}>•</span>
                       <span>{r}</span>
                     </div>
                   ))}
@@ -445,9 +445,9 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                 {/* Action Row */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid rgba(255, 255, 255, 0.05)' }}>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    Spread: <span className="num-mono" style={{ color: '#cbd5e1' }}>{sig.spread_points} pts</span>
+                    Spread: <span className="num-mono" style={{ color: '#C7D2D7' }}>{sig.spread_points} pts</span>
                     {sig.environment?.news_blocked && (
-                      <span style={{ marginLeft: '8px', color: '#f59e0b' }} title={sig.environment.news_message}>
+                      <span style={{ marginLeft: '8px', color: '#F2A65A' }} title={sig.environment.news_message}>
                         {sig.environment.calendar_ok === false ? '⚠️ Sin calendario' : '⚠️ Noticia'}
                       </span>
                     )}
@@ -460,7 +460,7 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                   )}
 
                   {!isNeutral && sig.executable && sig.environment && !sig.environment.allowed && (
-                    <span style={{ fontSize: '0.7rem', color: '#f59e0b', textAlign: 'right', maxWidth: '220px' }}>
+                    <span style={{ fontSize: '0.7rem', color: '#F2A65A', textAlign: 'right', maxWidth: '220px' }}>
                       No operar: {sig.environment.news_blocked
                         ? sig.environment.news_message
                         : sig.environment.session_ok
@@ -470,7 +470,7 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                   )}
 
                   {!isNeutral && sig.executable && readOnly && sig.environment?.allowed && (
-                    <span style={{ fontSize: '0.7rem', color: demoAutoActive ? '#34d399' : 'var(--text-muted)' }}>
+                    <span style={{ fontSize: '0.7rem', color: demoAutoActive ? '#5FCFA0' : 'var(--text-muted)' }}>
                       {demoAutoActive ? '🤖 Ejecución automática en Demo' : 'Solo lectura: opera desde el panel local'}
                     </span>
                   )}
@@ -484,17 +484,17 @@ export const SignalsPanel: React.FC<SignalsPanelProps> = ({
                         borderRadius: '6px',
                         border: 'none',
                         background: isBuy
-                          ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
-                          : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-                        color: '#ffffff',
+                          ? 'linear-gradient(135deg, #5FCFA0 0%, #3FAE82 100%)'
+                          : 'linear-gradient(135deg, #F27A72 0%, #D9605A 100%)',
+                        color: '#EAF0F2',
                         fontSize: '0.75rem',
                         fontWeight: 700,
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px',
                         boxShadow: isBuy
-                          ? '0 2px 8px rgba(16, 185, 129, 0.3)'
-                          : '0 2px 8px rgba(239, 68, 68, 0.3)'
+                          ? '0 2px 8px rgba(95,207,160,0.3)'
+                          : '0 2px 8px rgba(242,122,114,0.3)'
                       }}
                     >
                       {executing === sig.symbol ? (

@@ -28,12 +28,12 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
 
   const getLogBadgeStyle = (level: string) => {
     switch (level) {
-      case 'CRITICAL': return { bg: 'rgba(239, 68, 68, 0.2)', text: '#ef4444' };
-      case 'PROFIT': return { bg: 'rgba(16, 185, 129, 0.2)', text: '#10b981' };
-      case 'SIGNAL': return { bg: 'rgba(56, 189, 248, 0.2)', text: '#38bdf8' };
-      case 'TRADE': return { bg: 'rgba(168, 85, 247, 0.2)', text: '#c084fc' };
-      case 'SYSTEM': return { bg: 'rgba(245, 158, 11, 0.2)', text: '#fbbf24' };
-      default: return { bg: 'rgba(100, 116, 139, 0.2)', text: '#94a3b8' };
+      case 'CRITICAL': return { bg: 'rgba(242,122,114,0.2)', text: '#F27A72' };
+      case 'PROFIT': return { bg: 'rgba(95,207,160,0.2)', text: '#5FCFA0' };
+      case 'SIGNAL': return { bg: 'rgba(217,179,107,0.2)', text: '#D9B36B' };
+      case 'TRADE': return { bg: 'rgba(169,155,214,0.2)', text: '#BDB1E2' };
+      case 'SYSTEM': return { bg: 'rgba(242,166,90,0.2)', text: '#F2A65A' };
+      default: return { bg: 'rgba(126,142,150,0.2)', text: '#A3B1B8' };
     }
   };
 
@@ -43,7 +43,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
       {/* Bot Copilot Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Bot size={20} color="#38bdf8" />
+          <Bot size={20} color="#D9B36B" />
           <h2 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>
             QuantBot Copilot
           </h2>
@@ -62,8 +62,8 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
                 padding: '4px 8px',
                 borderRadius: '6px',
                 border: 'none',
-                background: botMode === mode ? 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)' : 'transparent',
-                color: botMode === mode ? '#ffffff' : 'var(--text-muted)',
+                background: botMode === mode ? 'linear-gradient(135deg, #B8924A 0%, #B8924A 100%)' : 'transparent',
+                color: botMode === mode ? '#EAF0F2' : 'var(--text-muted)',
                 fontSize: '0.68rem',
                 fontWeight: 700,
                 letterSpacing: '0.02em',
@@ -83,10 +83,10 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
         border: '1px solid var(--border-subtle)'
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#f8fafc' }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#EAF0F2' }}>
             Desglose de Confluencia: {selectedSignal?.symbol ?? 'Seleccione activo'}
           </span>
-          <span className="num-mono" style={{ fontSize: '0.85rem', fontWeight: 800, color: '#38bdf8' }}>
+          <span className="num-mono" style={{ fontSize: '0.85rem', fontWeight: 800, color: '#D9B36B' }}>
             {selectedSignal?.score ?? 0}/100
           </span>
         </div>
@@ -99,7 +99,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
               <span className="num-mono">{pillars.macro_h1}/25 pts</span>
             </div>
             <div style={{ width: '100%', height: '4px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '2px' }}>
-              <div style={{ width: `${(pillars.macro_h1 / 25) * 100}%`, height: '100%', background: '#38bdf8', borderRadius: '2px' }} />
+              <div style={{ width: `${(pillars.macro_h1 / 25) * 100}%`, height: '100%', background: '#D9B36B', borderRadius: '2px' }} />
             </div>
           </div>
 
@@ -109,7 +109,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
               <span className="num-mono">{pillars.structure_m15}/25 pts</span>
             </div>
             <div style={{ width: '100%', height: '4px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '2px' }}>
-              <div style={{ width: `${(pillars.structure_m15 / 25) * 100}%`, height: '100%', background: '#a855f7', borderRadius: '2px' }} />
+              <div style={{ width: `${(pillars.structure_m15 / 25) * 100}%`, height: '100%', background: '#A99BD6', borderRadius: '2px' }} />
             </div>
           </div>
 
@@ -119,7 +119,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
               <span className="num-mono">{pillars.smc_liquidity}/25 pts</span>
             </div>
             <div style={{ width: '100%', height: '4px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '2px' }}>
-              <div style={{ width: `${(pillars.smc_liquidity / 25) * 100}%`, height: '100%', background: '#10b981', borderRadius: '2px' }} />
+              <div style={{ width: `${(pillars.smc_liquidity / 25) * 100}%`, height: '100%', background: '#5FCFA0', borderRadius: '2px' }} />
             </div>
           </div>
 
@@ -129,7 +129,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
               <span className="num-mono">{pillars.momentum}/20 pts</span>
             </div>
             <div style={{ width: '100%', height: '4px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '2px' }}>
-              <div style={{ width: `${(pillars.momentum / 20) * 100}%`, height: '100%', background: '#f59e0b', borderRadius: '2px' }} />
+              <div style={{ width: `${(pillars.momentum / 20) * 100}%`, height: '100%', background: '#F2A65A', borderRadius: '2px' }} />
             </div>
           </div>
 
@@ -139,7 +139,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
               <span className="num-mono">{pillars.execution_cost}/15 pts</span>
             </div>
             <div style={{ width: '100%', height: '4px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '2px' }}>
-              <div style={{ width: `${(pillars.execution_cost / 15) * 100}%`, height: '100%', background: '#64748b', borderRadius: '2px' }} />
+              <div style={{ width: `${(pillars.execution_cost / 15) * 100}%`, height: '100%', background: '#7E8E96', borderRadius: '2px' }} />
             </div>
           </div>
 
@@ -157,8 +157,8 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
         flexDirection: 'column',
         gap: '6px'
       }}>
-        <div style={{ fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Shield size={14} color="#10b981" />
+        <div style={{ fontWeight: 700, color: '#EAF0F2', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <Shield size={14} color="#5FCFA0" />
           <span>Filtros de Entorno de Mercado</span>
         </div>
 
@@ -166,7 +166,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
           <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Clock size={12} /> Horario Operativo:
           </span>
-          <span style={{ color: selectedSignal?.environment?.session_ok ? '#10b981' : '#f59e0b', fontWeight: 600 }}>
+          <span style={{ color: selectedSignal?.environment?.session_ok ? '#5FCFA0' : '#F2A65A', fontWeight: 600 }}>
             {selectedSignal?.environment?.session_message ?? 'Sesión activa'}
           </span>
         </div>
@@ -175,7 +175,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
           <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Globe size={12} /> Noticias de Alto Impacto:
           </span>
-          <span style={{ color: selectedSignal?.environment?.news_blocked ? '#ef4444' : '#10b981', fontWeight: 600 }}>
+          <span style={{ color: selectedSignal?.environment?.news_blocked ? '#F27A72' : '#5FCFA0', fontWeight: 600 }}>
             {selectedSignal?.environment?.news_message ?? 'Sin bloqueos'}
           </span>
         </div>
@@ -183,7 +183,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
         {selectedSignal?.environment?.next_event && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
             <span style={{ color: 'var(--text-muted)' }}>Próximo dato:</span>
-            <span style={{ fontWeight: 600, textAlign: 'right', color: '#f8fafc' }}>
+            <span style={{ fontWeight: 600, textAlign: 'right', color: '#EAF0F2' }}>
               {selectedSignal.environment.next_event.country} {selectedSignal.environment.next_event.title}
               {' · '}
               {selectedSignal.environment.next_event.minutes} min
@@ -195,14 +195,14 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
       {/* Real-time Copilot Activity Logs */}
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
-          <Terminal size={14} color="#38bdf8" />
-          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#f8fafc' }}>
+          <Terminal size={14} color="#D9B36B" />
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#EAF0F2' }}>
             Bitácora en Vivo del Copilot
           </span>
         </div>
 
         <div style={{
-          background: '#04060c',
+          background: '#0A0F11',
           padding: '10px',
           borderRadius: '8px',
           border: '1px solid rgba(255, 255, 255, 0.05)',
@@ -245,7 +245,7 @@ export const BotCopilotPanel: React.FC<BotCopilotProps> = ({
                   }}>
                     {log.level}
                   </span>
-                  <span style={{ color: '#cbd5e1' }}>{log.message}</span>
+                  <span style={{ color: '#C7D2D7' }}>{log.message}</span>
                 </div>
               );
             })

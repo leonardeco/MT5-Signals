@@ -61,7 +61,7 @@ export const PositionsPanel: React.FC<PositionsPanelProps> = ({
             <span className="num-mono" style={{
               fontSize: '0.85rem',
               fontWeight: 700,
-              color: totalFloating >= 0 ? '#10b981' : '#ef4444'
+              color: totalFloating >= 0 ? '#5FCFA0' : '#F27A72'
             }}>
               PnL: {totalFloating >= 0 ? '+' : ''}${totalFloating.toFixed(2)}
             </span>
@@ -75,9 +75,9 @@ export const PositionsPanel: React.FC<PositionsPanelProps> = ({
             style={{
               padding: '6px 14px',
               borderRadius: '8px',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              background: 'rgba(239, 68, 68, 0.15)',
-              color: '#ef4444',
+              border: '1px solid rgba(242,122,114,0.4)',
+              background: 'rgba(242,122,114,0.15)',
+              color: '#F27A72',
               fontSize: '0.75rem',
               fontWeight: 700,
               display: 'flex',
@@ -130,7 +130,7 @@ export const PositionsPanel: React.FC<PositionsPanelProps> = ({
                       #{p.ticket}
                     </td>
 
-                    <td style={{ padding: '10px', fontWeight: 700, color: '#f8fafc' }}>
+                    <td style={{ padding: '10px', fontWeight: 700, color: '#EAF0F2' }}>
                       {p.symbol}
                     </td>
 
@@ -143,8 +143,8 @@ export const PositionsPanel: React.FC<PositionsPanelProps> = ({
                         borderRadius: '4px',
                         fontSize: '0.68rem',
                         fontWeight: 700,
-                        background: isBuy ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                        color: isBuy ? '#10b981' : '#ef4444'
+                        background: isBuy ? 'rgba(95,207,160,0.15)' : 'rgba(242,122,114,0.15)',
+                        color: isBuy ? '#5FCFA0' : '#F27A72'
                       }}>
                         {isBuy ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
                         {p.type}
@@ -155,20 +155,20 @@ export const PositionsPanel: React.FC<PositionsPanelProps> = ({
                       {p.volume} L
                     </td>
 
-                    <td className="num-mono" style={{ padding: '10px', color: '#cbd5e1' }}>
+                    <td className="num-mono" style={{ padding: '10px', color: '#C7D2D7' }}>
                       {p.price_open}
                     </td>
 
-                    <td className="num-mono" style={{ padding: '10px', color: '#cbd5e1' }}>
+                    <td className="num-mono" style={{ padding: '10px', color: '#C7D2D7' }}>
                       {p.price_current}
                     </td>
 
                     <td className="num-mono" style={{ padding: '10px', fontSize: '0.72rem' }}>
-                      <span style={{ color: '#ef4444' }}>{p.sl > 0 ? p.sl : '-'}</span> /{' '}
-                      <span style={{ color: '#10b981' }}>{p.tp > 0 ? p.tp : '-'}</span>
+                      <span style={{ color: '#F27A72' }}>{p.sl > 0 ? p.sl : '-'}</span> /{' '}
+                      <span style={{ color: '#5FCFA0' }}>{p.tp > 0 ? p.tp : '-'}</span>
                     </td>
 
-                    <td className="num-mono" style={{ padding: '10px', fontWeight: 800, color: isProfitPos ? '#10b981' : '#ef4444' }}>
+                    <td className="num-mono" style={{ padding: '10px', fontWeight: 800, color: isProfitPos ? '#5FCFA0' : '#F27A72' }}>
                       {isProfitPos ? '+' : ''}${p.profit.toFixed(2)}
                     </td>
 
@@ -182,8 +182,8 @@ export const PositionsPanel: React.FC<PositionsPanelProps> = ({
                           borderRadius: '4px',
                           fontSize: '0.65rem',
                           fontWeight: 700,
-                          background: 'rgba(56, 189, 248, 0.15)',
-                          color: '#38bdf8'
+                          background: 'rgba(217,179,107,0.15)',
+                          color: '#D9B36B'
                         }}>
                           <ShieldCheck size={12} /> BE Protegido
                         </span>
@@ -206,8 +206,8 @@ export const PositionsPanel: React.FC<PositionsPanelProps> = ({
                           padding: '4px 10px',
                           borderRadius: '6px',
                           border: 'none',
-                          background: 'rgba(239, 68, 68, 0.2)',
-                          color: '#ef4444',
+                          background: 'rgba(242,122,114,0.2)',
+                          color: '#F27A72',
                           fontSize: '0.72rem',
                           fontWeight: 700,
                           display: 'inline-flex',

@@ -4,7 +4,7 @@ import { apiFetch } from '../api';
 import { FlaskConical, Loader2, Play } from 'lucide-react';
 
 const fmtR = (r: number) => `${r >= 0 ? '+' : ''}${r.toFixed(2)}R`;
-const rColor = (r: number) => (r > 0 ? '#10b981' : r < 0 ? '#ef4444' : 'var(--text-secondary)');
+const rColor = (r: number) => (r > 0 ? '#5FCFA0' : r < 0 ? '#F27A72' : 'var(--text-secondary)');
 
 const StatCell: React.FC<{ st?: BacktestStats }> = ({ st }) => {
   if (!st || st.n === 0) return <td style={{ padding: '6px 8px', color: 'var(--text-muted)' }}>sin operaciones</td>;
@@ -42,7 +42,7 @@ const SplitCell: React.FC<{ st?: BacktestStats }> = ({ st }) => {
       <div>
         después: <b style={{ color: rColor(sp.reciente.avg_r) }}>{fmtR(sp.reciente.avg_r)}</b> ({sp.reciente.n}) · t {t === null ? '—' : t.toFixed(2)}
       </div>
-      <div style={{ fontWeight: 700, color: allowed ? '#10b981' : '#f59e0b' }}>
+      <div style={{ fontWeight: 700, color: allowed ? '#5FCFA0' : '#F2A65A' }}>
         {allowed ? 'Auto-trading habilitado' : 'Auto-trading bloqueado'}
       </div>
     </td>
@@ -85,7 +85,7 @@ export const BacktestPanel: React.FC<{ onMessage: (msg: string) => void }> = ({ 
     <div className="glass-panel" style={{ padding: '18px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '12px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <FlaskConical size={18} color="#a855f7" />
+          <FlaskConical size={18} color="#A99BD6" />
           <h2 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Backtest del motor (historial MT5)</h2>
         </div>
         <button
@@ -142,7 +142,7 @@ export const BacktestPanel: React.FC<{ onMessage: (msg: string) => void }> = ({ 
                     <td style={{ padding: '6px 8px', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                       {r.nuevo?.funnel && (
                         <>
-                          {r.nuevo.funnel.setups} setups → <b style={{ color: '#10b981' }}>{r.nuevo.funnel.activadas}</b> activadas
+                          {r.nuevo.funnel.setups} setups → <b style={{ color: '#5FCFA0' }}>{r.nuevo.funnel.activadas}</b> activadas
                           <div>
                             {r.nuevo.funnel.sin_espacio} sin espacio · {r.nuevo.funnel.invalidadas} invalidadas · {r.nuevo.funnel.expiradas} expiradas
                           </div>

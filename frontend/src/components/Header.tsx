@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import type { AccountInfo, RiskStatus } from '../types';
 import { ShieldAlert, ShieldCheck, Activity, RefreshCw, Settings } from 'lucide-react';
 import { apiFetch, DEFAULT_API_BASE, getApiBase, getToken, setApiBase, setToken } from '../api';
-import { BrandMark } from './BrandMark';
 
 interface HeaderProps {
   account: AccountInfo | null;
@@ -50,51 +49,19 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="glass-panel app-header" style={{ padding: '16px 24px', marginBottom: '20px' }}>
       <div className="app-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         
-        {/* Branding & Status */}
-        <div className="app-brand" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{
-            display: 'flex',
-            borderRadius: '12px',
-            boxShadow: '0 6px 18px rgba(56, 189, 248, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.03)'
-          }}>
-            <BrandMark size={44} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <h1 style={{ fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: '#ffffff' }}>
-                MT5 SEÑALES
-              </h1>
-              <span style={{
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                padding: '2px 8px',
-                borderRadius: '6px',
-                background: mt5Connected ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                color: mt5Connected ? '#10b981' : '#f59e0b',
-                border: `1px solid ${mt5Connected ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`
-              }}>
-                {engineLocked ? 'FALTA CLAVE' : !wsConnected ? 'SIN MOTOR' : mt5Connected ? 'MT5 CONECTADO' : 'SIN TERMINAL'}
-              </span>
-            </div>
-            <div className="app-status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              <span className={wsConnected ? 'pulse-dot' : 'pulse-dot pulse-dot-red'} style={{ backgroundColor: wsConnected ? (mt5Connected ? '#10b981' : '#f59e0b') : '#ef4444' }} />
-              <span style={{ color: wsConnected ? (mt5Connected ? '#10b981' : '#f59e0b') : '#ef4444', fontWeight: 600 }}>
-                {wsConnected
-                  ? (mt5Connected ? 'Terminal MetaTrader recibiendo precios' : 'Sin precios reales: abre MetaTrader 5 en este PC')
-                  : engineLocked ? 'Motor encontrado: falta la clave' : 'Buscando el motor...'}
-              </span>
-              <span style={{ color: 'var(--text-muted)' }}>•</span>
-              <span style={{ color: autotrading ? '#10b981' : 'var(--text-secondary)', fontWeight: 600 }}>
-                {autotrading ? '🤖 Auto-Trading ACTIVO' : '⏸️ Modo Asistido (Manual)'}
-              </span>
-              {wsConnected && !canTrade && (
-                <>
-                  <span style={{ color: 'var(--text-muted)' }}>•</span>
-                  <span style={{ color: '#7dd3fc', fontWeight: 600 }}>Solo lectura</span>
-                </>
-              )}
-            </div>
+        {/* La marca ya está en la barra superior: aquí solo el estado de la cuenta, en una frase */}
+        <div className="app-brand" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <h1 style={{ fontSize: 'var(--fs-lg)', fontWeight: 700, margin: 0 }}>Cuenta</h1>
+          <div className="app-status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', fontSize: 'var(--fs-sm)' }}>
+            <span className={`dot ${wsConnected ? (mt5Connected ? 'dot-gain' : 'dot-warn') : 'dot-loss'}`} aria-hidden />
+            <span style={{ color: wsConnected ? (mt5Connected ? 'var(--gain)' : 'var(--warn)') : 'var(--loss)', fontWeight: 600 }}>
+              {engineLocked
+                ? 'Falta la clave del motor'
+                : !wsConnected
+                  ? 'Buscando el motor…'
+                  : mt5Connected ? 'MetaTrader recibiendo precios' : 'Sin precios reales: abre MetaTrader 5 en este PC'}
+            </span>
+            <span className="faint">{autotrading ? 'Auto-trading activo' : 'Modo manual'}{wsConnected && !canTrade ? ', solo lectura' : ''}</span>
           </div>
         </div>
 
@@ -114,8 +81,8 @@ export const Header: React.FC<HeaderProps> = ({
             border: '1px solid var(--border-subtle)'
           }}>
             <div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Balance</div>
-              <div className="num-mono" style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Balance</div>
+              <div className="num-mono" style={{ fontSize: '1.05rem', fontWeight: 700, color: '#EAF0F2' }}>
                 ${money(account?.balance)}
               </div>
             </div>
@@ -123,8 +90,8 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="metric-sep" style={{ width: '1px', height: '24px', background: 'var(--border-subtle)' }} />
 
             <div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Equidad</div>
-              <div className="num-mono" style={{ fontSize: '1.05rem', fontWeight: 700, color: '#38bdf8' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Equidad</div>
+              <div className="num-mono" style={{ fontSize: '1.05rem', fontWeight: 700, color: '#D9B36B' }}>
                 ${money(account?.equity)}
               </div>
             </div>
@@ -132,7 +99,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="metric-sep" style={{ width: '1px', height: '24px', background: 'var(--border-subtle)' }} />
 
             <div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Flotante PnL</div>
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Flotante PnL</div>
               <div className="num-mono" style={{
                 fontSize: '1.05rem',
                 fontWeight: 700,
@@ -145,8 +112,8 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="metric-sep" style={{ width: '1px', height: '24px', background: 'var(--border-subtle)' }} />
 
             <div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Margen libre</div>
-              <div className="num-mono" style={{ fontSize: '1.05rem', fontWeight: 700, color: '#e2e8f0' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Margen libre</div>
+              <div className="num-mono" style={{ fontSize: '1.05rem', fontWeight: 700, color: '#DCE5E9' }}>
                 ${money(account?.free_margin)}
               </div>
             </div>
@@ -159,18 +126,18 @@ export const Header: React.FC<HeaderProps> = ({
             gap: '12px',
             padding: '8px 14px',
             borderRadius: '10px',
-            background: isRiskLocked ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.08)',
-            border: isRiskLocked ? '1px solid #ef4444' : '1px solid rgba(16, 185, 129, 0.2)'
+            background: isRiskLocked ? 'rgba(242,122,114,0.15)' : 'rgba(95,207,160,0.08)',
+            border: isRiskLocked ? '1px solid #F27A72' : '1px solid rgba(95,207,160,0.2)'
           }}>
-            {isRiskLocked ? <ShieldAlert size={20} color="#ef4444" /> : <ShieldCheck size={20} color="#10b981" />}
+            {isRiskLocked ? <ShieldAlert size={20} color="#F27A72" /> : <ShieldCheck size={20} color="#5FCFA0" />}
             <div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Kill Switch (Max -{risk?.max_daily_loss_pct ?? 3}%)
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                Kill switch, límite del día −{risk?.max_daily_loss_pct ?? 3} %
               </div>
               <div className="num-mono" style={{
                 fontSize: '0.9rem',
                 fontWeight: 700,
-                color: (risk?.daily_pnl_pct ?? 0) < 0 ? '#ef4444' : '#10b981'
+                color: (risk?.daily_pnl_pct ?? 0) < 0 ? '#F27A72' : '#5FCFA0'
               }}>
                 PnL hoy: {(risk?.daily_pnl ?? 0) >= 0 ? '+' : ''}${money(risk?.daily_pnl)} ({(risk?.daily_pnl_pct ?? 0) >= 0 ? '+' : ''}{risk?.daily_pnl_pct?.toFixed(2) ?? '0.00'}%)
               </div>
@@ -184,8 +151,8 @@ export const Header: React.FC<HeaderProps> = ({
                   padding: '6px 10px',
                   borderRadius: '6px',
                   border: 'none',
-                  background: '#ef4444',
-                  color: '#ffffff',
+                  background: '#F27A72',
+                  color: '#EAF0F2',
                   fontSize: '0.75rem',
                   fontWeight: 700,
                   display: 'flex',
@@ -211,22 +178,22 @@ export const Header: React.FC<HeaderProps> = ({
               borderRadius: '10px',
               border: 'none',
               background: switchDisabled
-                ? '#334155'
+                ? '#3A4A53'
                 : autotrading
-                ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
-                : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-              color: '#ffffff',
+                ? 'linear-gradient(135deg, #5FCFA0 0%, #3FAE82 100%)'
+                : 'linear-gradient(135deg, #D9B36B 0%, #A27F3F 100%)',
+              color: '#EAF0F2',
               fontWeight: 700,
               fontSize: '0.85rem',
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              boxShadow: autotrading ? '0 4px 14px rgba(16, 185, 129, 0.4)' : '0 4px 14px rgba(59, 130, 246, 0.3)',
+              boxShadow: autotrading ? '0 4px 14px rgba(95,207,160,0.4)' : '0 4px 14px rgba(217,179,107,0.3)',
               cursor: switchDisabled ? 'not-allowed' : 'pointer'
             }}
           >
             <Activity size={16} />
-            {autotrading ? 'Auto-Trading ACTIVO' : 'Activar Auto-Trading'}
+            {autotrading ? 'Auto-trading activo' : 'Activar auto-trading'}
           </button>
 
           <div style={{ position: 'relative' }}>
@@ -238,7 +205,7 @@ export const Header: React.FC<HeaderProps> = ({
                 borderRadius: '10px',
                 border: '1px solid var(--border-subtle)',
                 background: 'var(--bg-inset)',
-                color: '#e2e8f0',
+                color: '#DCE5E9',
                 display: 'flex',
               }}
             >
@@ -256,7 +223,7 @@ export const Header: React.FC<HeaderProps> = ({
                 style={{
                   padding: '12px',
                   borderRadius: '10px',
-                  background: '#0f172a',
+                  background: '#182126',
                   border: '1px solid var(--border-subtle)',
                   boxShadow: '0 12px 40px rgba(0,0,0,0.45)',
                 }}
@@ -265,7 +232,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '10px' }}>
                     Clave del celular, para ver las señales en https://mt5-signals.vercel.app fuera de casa.
                     Desde el celular no se opera.
-                    <div className="num-mono" style={{ marginTop: '4px', color: '#f8fafc', wordBreak: 'break-all' }}>{phoneKey}</div>
+                    <div className="num-mono" style={{ marginTop: '4px', color: '#EAF0F2', wordBreak: 'break-all' }}>{phoneKey}</div>
                   </div>
                 )}
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>
@@ -280,8 +247,8 @@ export const Header: React.FC<HeaderProps> = ({
                     padding: '8px 10px',
                     borderRadius: '8px',
                     border: '1px solid var(--border-subtle)',
-                    background: '#090e1a',
-                    color: '#f8fafc',
+                    background: '#0C1114',
+                    color: '#EAF0F2',
                     fontFamily: 'var(--font-mono)',
                     fontSize: '0.78rem',
                   }}
@@ -301,8 +268,8 @@ export const Header: React.FC<HeaderProps> = ({
                     padding: '8px 10px',
                     borderRadius: '8px',
                     border: '1px solid var(--border-subtle)',
-                    background: '#090e1a',
-                    color: '#f8fafc',
+                    background: '#0C1114',
+                    color: '#EAF0F2',
                     fontFamily: 'var(--font-mono)',
                     fontSize: '0.78rem',
                   }}
@@ -314,8 +281,8 @@ export const Header: React.FC<HeaderProps> = ({
                     padding: '6px 12px',
                     borderRadius: '8px',
                     border: 'none',
-                    background: '#2563eb',
-                    color: '#fff',
+                    background: '#B8924A',
+                    color: '#EAF0F2',
                     fontWeight: 700,
                     fontSize: '0.75rem',
                   }}

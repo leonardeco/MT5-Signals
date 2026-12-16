@@ -165,10 +165,10 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({ onMessage, onUna
       <section className="glass-panel bot-card">
         <div className="bot-row" style={{ justifyContent: 'space-between' }}>
           <h2 className="bot-card-title">
-            <UserPlus size={18} color="#38bdf8" />
+            <UserPlus size={18} color="#D9B36B" />
             Agregar o actualizar correo
           </h2>
-          <span className="chip" style={{ color: '#38bdf8', borderColor: 'rgba(56,189,248,0.4)' }}>
+          <span className="chip" style={{ color: '#D9B36B', borderColor: 'rgba(217,179,107,0.4)' }}>
             <Shield size={11} /> Admin: {adminEmail}
           </span>
         </div>
@@ -251,12 +251,12 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({ onMessage, onUna
       <section className="glass-panel bot-card">
         <div className="bot-row" style={{ justifyContent: 'space-between' }}>
           <h2 className="bot-card-title">
-            <Users size={18} color="#38bdf8" />
+            <Users size={18} color="#D9B36B" />
             Cuentas con acceso ({users.length})
           </h2>
           <div className="bot-row">
             <button type="button" className="btn-ghost" onClick={handleToggleRegMode} title="Controla quién puede registrarse desde la pantalla de inicio">
-              {regMode === 'open' ? <><Unlock size={13} color="#10b981" /> Registro abierto</> : <><Lock size={13} color="#f59e0b" /> Solo autorizados</>}
+              {regMode === 'open' ? <><Unlock size={13} color="#5FCFA0" /> Registro abierto</> : <><Lock size={13} color="#F2A65A" /> Solo autorizados</>}
             </button>
             <button type="button" className="btn-ghost" onClick={loadUsers} disabled={loading} aria-label="Recargar usuarios">
               <RefreshCw size={14} className={loading ? 'animate-spin' : undefined} />
@@ -287,8 +287,8 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({ onMessage, onUna
                         <span
                           className="chip"
                           style={{
-                            color: u.role === 'admin' ? '#38bdf8' : '#cbd5e1',
-                            borderColor: u.role === 'admin' ? 'rgba(56,189,248,0.45)' : undefined,
+                            color: u.role === 'admin' ? '#D9B36B' : '#C7D2D7',
+                            borderColor: u.role === 'admin' ? 'rgba(217,179,107,0.45)' : undefined,
                           }}
                         >
                           {u.role === 'admin' ? 'ADMIN' : 'LECTOR'}
@@ -296,8 +296,8 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({ onMessage, onUna
                         <span
                           className="chip"
                           style={{
-                            color: u.active ? '#10b981' : '#ef4444',
-                            borderColor: u.active ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.4)',
+                            color: u.active ? '#5FCFA0' : '#F27A72',
+                            borderColor: u.active ? 'rgba(95,207,160,0.4)' : 'rgba(242,122,114,0.4)',
                           }}
                         >
                           {u.active ? 'Activo' : 'Bloqueado'}
@@ -317,12 +317,12 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({ onMessage, onUna
                           onClick={() => handleToggleActive(u)}
                           title={u.active ? 'Bloquear acceso' : 'Reactivar acceso'}
                         >
-                          {u.active ? <><Ban size={13} color="#f59e0b" /> Bloquear</> : <><CheckCircle2 size={13} color="#10b981" /> Activar</>}
+                          {u.active ? <><Ban size={13} color="#F2A65A" /> Bloquear</> : <><CheckCircle2 size={13} color="#5FCFA0" /> Activar</>}
                         </button>
                         <button
                           type="button"
                           className="btn-ghost"
-                          style={{ borderColor: 'rgba(239,68,68,0.4)', color: '#fca5a5' }}
+                          style={{ borderColor: 'rgba(242,122,114,0.4)', color: '#F8B4AE' }}
                           onClick={() => handleDelete(u)}
                           title="Eliminar correo y cerrar sus sesiones"
                         >

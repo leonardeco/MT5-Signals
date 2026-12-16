@@ -45,7 +45,7 @@ export const JournalPanel: React.FC = () => {
       {/* Header and Refresh */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <BookOpen size={18} color="#38bdf8" />
+          <BookOpen size={18} color="#D9B36B" />
           <h2 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>
             Bitácora de operaciones (R, MAE/MFE, vivo vs backtest)
           </h2>
@@ -87,10 +87,10 @@ export const JournalPanel: React.FC = () => {
           alignItems: 'center',
           gap: '10px'
         }}>
-          <Award size={18} color="#38bdf8" />
+          <Award size={18} color="#D9B36B" />
           <div>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Operaciones Registradas</div>
-            <div className="num-mono" style={{ fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc' }}>
+            <div className="num-mono" style={{ fontSize: '1.1rem', fontWeight: 800, color: '#EAF0F2' }}>
               {totalTrades}
             </div>
           </div>
@@ -105,13 +105,13 @@ export const JournalPanel: React.FC = () => {
           alignItems: 'center',
           gap: '10px'
         }}>
-          <Percent size={18} color="#10b981" />
+          <Percent size={18} color="#5FCFA0" />
           <div>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}
                  title="Media de R por plan cerrado (las dos patas de una orden dividida cuentan como un plan)">
               Expectativa ({stats?.n ?? 0} planes) · acierto {winRate.toFixed(0)}%
             </div>
-            <div className="num-mono" style={{ fontSize: '1.1rem', fontWeight: 800, color: (expectancy ?? 0) > 0 ? '#10b981' : '#f59e0b' }}>
+            <div className="num-mono" style={{ fontSize: '1.1rem', fontWeight: 800, color: (expectancy ?? 0) > 0 ? '#5FCFA0' : '#F2A65A' }}>
               {fmtR(expectancy)}
             </div>
           </div>
@@ -126,10 +126,10 @@ export const JournalPanel: React.FC = () => {
           alignItems: 'center',
           gap: '10px'
         }}>
-          <DollarSign size={18} color={netProfit >= 0 ? '#10b981' : '#ef4444'} />
+          <DollarSign size={18} color={netProfit >= 0 ? '#5FCFA0' : '#F27A72'} />
           <div>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Beneficio Neto Histórico</div>
-            <div className="num-mono" style={{ fontSize: '1.1rem', fontWeight: 800, color: netProfit >= 0 ? '#10b981' : '#ef4444' }}>
+            <div className="num-mono" style={{ fontSize: '1.1rem', fontWeight: 800, color: netProfit >= 0 ? '#5FCFA0' : '#F27A72' }}>
               {netProfit >= 0 ? '+' : ''}${netProfit.toFixed(2)}
             </div>
           </div>
@@ -181,25 +181,25 @@ export const JournalPanel: React.FC = () => {
                 return (
                   <tr key={t.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.03)' }}>
                     <td className="num-mono" style={{ padding: '8px', color: 'var(--text-muted)' }}>#{t.ticket}</td>
-                    <td style={{ padding: '8px', fontWeight: 700, color: '#f8fafc' }}>
+                    <td style={{ padding: '8px', fontWeight: 700, color: '#EAF0F2' }}>
                       {t.symbol}
                       {t.leg && t.leg !== 'UNICA' && (
                         <span style={{ marginLeft: '4px', fontSize: '0.6rem', color: 'var(--text-muted)' }}>{t.leg}</span>
                       )}
                     </td>
-                    <td style={{ padding: '8px', color: isBuy ? '#10b981' : '#ef4444', fontWeight: 700 }}>{t.direction}</td>
+                    <td style={{ padding: '8px', color: isBuy ? '#5FCFA0' : '#F27A72', fontWeight: 700 }}>{t.direction}</td>
                     <td className="num-mono" style={{ padding: '8px' }}>{t.volume} L</td>
                     <td className="num-mono" style={{ padding: '8px' }}>{t.entry_price}</td>
                     <td className="num-mono" style={{ padding: '8px' }}>{t.close_price ?? '-'}</td>
-                    <td className="num-mono" style={{ padding: '8px', color: '#38bdf8' }}>{t.score != null ? `${t.score}/100` : '—'}</td>
+                    <td className="num-mono" style={{ padding: '8px', color: '#D9B36B' }}>{t.score != null ? `${t.score}/100` : '—'}</td>
                     <td style={{ padding: '8px' }}>
                       <span style={{
                         padding: '2px 6px',
                         borderRadius: '4px',
                         fontSize: '0.65rem',
                         fontWeight: 700,
-                        background: t.status === 'OPEN' ? 'rgba(56, 189, 248, 0.15)' : 'rgba(100, 116, 139, 0.15)',
-                        color: t.status === 'OPEN' ? '#38bdf8' : '#94a3b8'
+                        background: t.status === 'OPEN' ? 'rgba(217,179,107,0.15)' : 'rgba(126,142,150,0.15)',
+                        color: t.status === 'OPEN' ? '#D9B36B' : '#A3B1B8'
                       }}>
                         {t.status}
                       </span>
@@ -210,7 +210,7 @@ export const JournalPanel: React.FC = () => {
                         <span style={{ color: 'var(--text-muted)' }}> · {t.mae_r.toFixed(2)}/{(t.mfe_r ?? 0).toFixed(2)}</span>
                       )}
                     </td>
-                    <td className="num-mono" style={{ padding: '8px', textAlign: 'right', fontWeight: 700, color: isProfit ? '#10b981' : '#ef4444' }}>
+                    <td className="num-mono" style={{ padding: '8px', textAlign: 'right', fontWeight: 700, color: isProfit ? '#5FCFA0' : '#F27A72' }}>
                       {t.status === 'CLOSED' ? `${isProfit ? '+' : ''}$${t.profit.toFixed(2)}` : 'Flotando'}
                     </td>
                   </tr>

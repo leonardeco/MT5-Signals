@@ -51,8 +51,8 @@ export const LightweightChart: React.FC<ChartProps> = ({
 
     const chart = createChart(chartContainerRef.current, {
       layout: {
-        background: { type: ColorType.Solid, color: '#090e1a' },
-        textColor: '#94a3b8',
+        background: { type: ColorType.Solid, color: '#0C1114' },
+        textColor: '#A3B1B8',
         fontFamily: "'JetBrains Mono', monospace"
       },
       grid: {
@@ -78,30 +78,30 @@ export const LightweightChart: React.FC<ChartProps> = ({
     chartInstanceRef.current = chart;
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#10b981',
-      downColor: '#ef4444',
+      upColor: '#5FCFA0',
+      downColor: '#F27A72',
       borderVisible: false,
-      wickUpColor: '#10b981',
-      wickDownColor: '#ef4444',
+      wickUpColor: '#5FCFA0',
+      wickDownColor: '#F27A72',
     });
     candleSeriesRef.current = candleSeries;
 
     const ema21 = chart.addSeries(LineSeries, {
-      color: '#38bdf8',
+      color: '#D9B36B',
       lineWidth: 2,
       title: 'EMA 21',
     });
     ema21SeriesRef.current = ema21;
 
     const ema50 = chart.addSeries(LineSeries, {
-      color: '#f59e0b',
+      color: '#F2A65A',
       lineWidth: 2,
       title: 'EMA 50',
     });
     ema50SeriesRef.current = ema50;
 
     const ema200 = chart.addSeries(LineSeries, {
-      color: '#a855f7',
+      color: '#A99BD6',
       lineWidth: 2,
       title: 'EMA 200',
     });
@@ -218,19 +218,19 @@ export const LightweightChart: React.FC<ChartProps> = ({
       const hasPlan = activeSignal.state && activeSignal.state !== 'SIN_SETUP';
 
       if (hasPlan && activeSignal.entry_type !== 'MERCADO') {
-        addLine(activeSignal.zone_high, '#38bdf8', 'ZONA', LineStyle.Dashed);
-        addLine(activeSignal.zone_low, '#38bdf8', 'ZONA', LineStyle.Dashed);
+        addLine(activeSignal.zone_high, '#D9B36B', 'ZONA', LineStyle.Dashed);
+        addLine(activeSignal.zone_low, '#D9B36B', 'ZONA', LineStyle.Dashed);
       } else {
-        addLine(activeSignal.entry_price, '#38bdf8', `ENTRADA ${activeSignal.direction}`, LineStyle.Dashed);
+        addLine(activeSignal.entry_price, '#D9B36B', `ENTRADA ${activeSignal.direction}`, LineStyle.Dashed);
       }
-      addLine(activeSignal.sl, '#ef4444', 'SL', LineStyle.Dotted);
+      addLine(activeSignal.sl, '#F27A72', 'SL', LineStyle.Dotted);
       if (hasPlan) {
-        addLine(activeSignal.tp1, '#10b981', `TP1 ${activeSignal.rr_tp1 ?? ''}R`, LineStyle.Dotted);
-        addLine(activeSignal.tp, '#34d399', `TP2 ${activeSignal.rr_tp2 ?? ''}R`, LineStyle.Dotted);
+        addLine(activeSignal.tp1, '#5FCFA0', `TP1 ${activeSignal.rr_tp1 ?? ''}R`, LineStyle.Dotted);
+        addLine(activeSignal.tp, '#5FCFA0', `TP2 ${activeSignal.rr_tp2 ?? ''}R`, LineStyle.Dotted);
         // Niveles de liquidez cercanos (los que el plan usa como objetivos u obstáculos)
         (activeSignal.levels ?? []).forEach((lv) => addLine(lv.price, 'rgba(148, 163, 184, 0.55)', lv.name, LineStyle.SparseDotted, 1));
       } else {
-        addLine(activeSignal.tp, '#10b981', 'TP', LineStyle.Dotted);
+        addLine(activeSignal.tp, '#5FCFA0', 'TP', LineStyle.Dotted);
       }
     }
   }, [activeSignal, symbol]);
@@ -257,9 +257,9 @@ export const LightweightChart: React.FC<ChartProps> = ({
                 style={{
                   padding: '6px 14px',
                   borderRadius: '8px',
-                  border: isSelected ? '1px solid #38bdf8' : '1px solid var(--border-subtle)',
-                  background: isSelected ? 'rgba(56, 189, 248, 0.15)' : 'var(--bg-inset)',
-                  color: isSelected ? '#38bdf8' : 'var(--text-secondary)',
+                  border: isSelected ? '1px solid #D9B36B' : '1px solid var(--border-subtle)',
+                  background: isSelected ? 'rgba(217,179,107,0.15)' : 'var(--bg-inset)',
+                  color: isSelected ? '#D9B36B' : 'var(--text-secondary)',
                   fontWeight: 700,
                   fontSize: '0.8rem',
                   letterSpacing: '0.02em',
@@ -273,10 +273,10 @@ export const LightweightChart: React.FC<ChartProps> = ({
 
         {lastPrice !== null && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '0.75rem', color: simulated ? '#ef4444' : 'var(--text-muted)', fontWeight: simulated ? 700 : 400 }}>
+            <span style={{ fontSize: '0.75rem', color: simulated ? '#F27A72' : 'var(--text-muted)', fontWeight: simulated ? 700 : 400 }}>
               {simulated ? 'PRECIO SIMULADO (NO REAL):' : 'PRECIO EN VIVO:'}
             </span>
-            <span className="num-mono" style={{ fontSize: '1.15rem', fontWeight: 800, color: simulated ? '#ef4444' : '#f8fafc', textDecoration: simulated ? 'line-through' : 'none' }}>
+            <span className="num-mono" style={{ fontSize: '1.15rem', fontWeight: 800, color: simulated ? '#F27A72' : '#EAF0F2', textDecoration: simulated ? 'line-through' : 'none' }}>
               {lastPrice.toFixed(symbol.includes('JPY') ? 3 : symbol.includes('US100') || symbol.includes('XAU') ? 2 : 5)}
             </span>
           </div>
@@ -292,8 +292,8 @@ export const LightweightChart: React.FC<ChartProps> = ({
                   padding: '4px 10px',
                   borderRadius: '6px',
                   border: 'none',
-                  background: timeframe === tf ? '#2563eb' : 'transparent',
-                  color: timeframe === tf ? '#ffffff' : 'var(--text-muted)',
+                  background: timeframe === tf ? '#B8924A' : 'transparent',
+                  color: timeframe === tf ? '#EAF0F2' : 'var(--text-muted)',
                   fontSize: '0.75rem',
                   fontWeight: 600,
                 }}
@@ -305,13 +305,13 @@ export const LightweightChart: React.FC<ChartProps> = ({
 
           <div style={{ display: 'flex', gap: '10px', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#38bdf8' }} /> EMA 21
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#D9B36B' }} /> EMA 21
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#f59e0b' }} /> EMA 50
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#F2A65A' }} /> EMA 50
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#a855f7' }} /> EMA 200
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#A99BD6' }} /> EMA 200
             </span>
           </div>
         </div>
@@ -325,12 +325,12 @@ export const LightweightChart: React.FC<ChartProps> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            background: 'rgba(9, 14, 26, 0.7)',
+            background: 'rgba(12,17,20,0.7)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 10,
-            color: '#38bdf8',
+            color: '#D9B36B',
             fontSize: '0.85rem',
             fontWeight: 600,
           }}>
@@ -346,8 +346,8 @@ export const LightweightChart: React.FC<ChartProps> = ({
             zIndex: 9,
             padding: '6px 14px',
             borderRadius: '8px',
-            background: 'rgba(239, 68, 68, 0.9)',
-            color: '#ffffff',
+            background: 'rgba(242,122,114,0.9)',
+            color: '#EAF0F2',
             fontSize: '0.8rem',
             fontWeight: 700,
             pointerEvents: 'none',

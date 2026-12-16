@@ -79,7 +79,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated }) => {
         </div>
 
         <div className="bot-row bot-chips" style={{ justifyContent: 'center' }}>
-          <span className="chip" style={{ color: '#10b981', borderColor: 'rgba(16,185,129,0.4)' }}>
+          <span className="chip" style={{ color: '#5FCFA0', borderColor: 'rgba(95,207,160,0.4)' }}>
             ● Cuenta Demo Operable
           </span>
           <span className="chip">L–V · 02:00 a 16:00 COL</span>
