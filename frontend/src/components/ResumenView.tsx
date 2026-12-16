@@ -19,6 +19,13 @@ const RANGES = [
 
 type Tone = 'gain' | 'warn' | 'loss';
 
+const HELPER_ABOUT: Record<string, string> = {
+  MOTOR: 'Busca entradas en 5 activos, de lunes a viernes de 02:00 a 16:00',
+  'H-B': 'Sigue la tendencia diaria y rebalancea cada cierto número de sesiones',
+  copiloto: 'Puntúa cada señal de 0 a 100 por confluencia de factores; el motor solo opera las de 55 o más',
+  guardian: 'Corre dentro de MetaTrader: mueve el breakeven y aplica su propio kill switch',
+};
+
 /** Una frase clara sobre el estado del bot, en orden de gravedad: lo peor primero. */
 function describeStatus(st: CloudStatus, syncMinutes: number, syncText: string): { tone: Tone; title: string; detail: string } {
   if (st.risk?.locked) {
@@ -219,58 +226,6 @@ export const ResumenView: React.FC<{ bot: CloudBot; user: CloudUser; onMessage: 
             </div>
           )}
         </section>
-      </div>
-
-      <div className="stack">
-        <section className="card" aria-label="Estrategias">
-          <h2 className="section-title">Estrategias</h2>
-          <div className="rows">
-            {Object.entries(st.strategies ?? {}).map(([key, s]) => {
-              const stats = data?.stats?.[key];
-              return (
-                <div className="row" key={key} style={{ alignItems: 'flex-start' }}>
-                  <div className="row-main">
-                    <b>{STRATEGY_SHORT[key] ?? s.name}</b>
-                    <span className="row-sub">
-                      {stats?.n ? `${stats.n} ${stats.n === 1 ? 'operación' : 'operaciones'}, media ${fmtR(stats.avg_r)}` : 'Sin operaciones todavía'}
-                    </span>
-                    {key === 'H-B' && nextRebalance && (
-                      <span className="row-sub">Próximo rebalanceo: {nextRebalance.symbol} en {nextRebalance.n} sesiones</span>
-                    )}
-                    {!s.can_send && <span className="row-sub warn">No opera: {s.send_reason}</span>}
-                  </div>
-                  <span className={`chip ${STAGE_CHIP[s.stage] ?? ''}`}>{STAGE_LABEL[s.stage] ?? s.stage}</span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="card" aria-label="Operaciones recientes">
-          <h2 className="section-title">Operaciones recientes <small>{plans.length ? `${plans.length} en total` : ''}</small></h2>
-          {plans.length === 0 ? (
-            <p className="card-empty">El bot todavía no ha hecho ninguna operación.</p>
-          ) : (
-            <div className="rows">
-              {plans.slice(0, 6).map((p) => (
-                <div className="row" key={p.key}>
-                  <div className="row-main">
-                    <b>{p.symbol} <span className="muted">{SIDE_LABEL(p.direction)}</span></b>
-                    <span className="row-sub">{STRATEGY_SHORT[p.strategy] ?? p.strategy}, {when(p.at)}{p.legs > 1 ? `, ${p.legs} patas` : ''}</span>
-                  </div>
-                  <div className="row-end">
-                    {p.open ? <span className="chip chip-brass">abierta</span> : (
-                      <>
-                        <b className={tone(p.profit)}>{signed(p.profit)}</b>
-                        <span className="faint">{fmtR(p.r)}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
 
         <section className="card" aria-label="Sistema" style={{ paddingBottom: 0 }}>
           <details className="fold" open={failing > 0}>
@@ -309,6 +264,78 @@ export const ResumenView: React.FC<{ bot: CloudBot; user: CloudUser; onMessage: 
               ))}
             </div>
           </details>
+        </section>
+      </div>
+
+      <div className="stack">
+        <section className="card" aria-label="Ayudantes del bot">
+          <h2 className="section-title">Ayudantes del bot</h2>
+          <div className="rows">
+            {Object.entries(st.strategies ?? {}).map(([key, s]) => {
+              const stats = data?.stats?.[key];
+              return (
+                <div className="row" key={key} style={{ alignItems: 'flex-start' }}>
+                  <div className="row-main">
+                    <b>{STRATEGY_SHORT[key] ?? s.name}</b>
+                    <span className="row-sub">{HELPER_ABOUT[key] ?? 'Estrategia del bot'}</span>
+                    <span className="row-sub">
+                      {stats?.n ? `${stats.n} ${stats.n === 1 ? 'operación' : 'operaciones'}, media ${fmtR(stats.avg_r)}` : 'Sin operaciones todavía'}
+                    </span>
+                    {key === 'H-B' && nextRebalance && (
+                      <span className="row-sub">Próximo rebalanceo: {nextRebalance.symbol} en {nextRebalance.n} sesiones</span>
+                    )}
+                    {!s.can_send && <span className="row-sub warn">No opera: {s.send_reason}</span>}
+                  </div>
+                  <span className={`chip ${STAGE_CHIP[s.stage] ?? ''}`}>{STAGE_LABEL[s.stage] ?? s.stage}</span>
+                </div>
+              );
+            })}
+            <div className="row" style={{ alignItems: 'flex-start' }}>
+              <div className="row-main">
+                <b>Copiloto</b>
+                <span className="row-sub">{HELPER_ABOUT.copiloto}</span>
+              </div>
+              <span className={`chip ${online && st.mt5_connected ? 'chip-gain' : 'chip-warn'}`}>{online && st.mt5_connected ? 'Activo' : 'Sin datos'}</span>
+            </div>
+            <div className="row" style={{ alignItems: 'flex-start' }}>
+              <div className="row-main">
+                <b>Guardián</b>
+                <span className="row-sub">{HELPER_ABOUT.guardian}</span>
+                {!st.guardian && <span className="row-sub warn">Inactivo: falta el kill switch independiente</span>}
+              </div>
+              <span className={`chip ${st.guardian ? 'chip-gain' : 'chip-warn'}`}>{st.guardian ? 'Activo' : 'Inactivo'}</span>
+            </div>
+          </div>
+          <p className="faint" style={{ padding: '10px 0 12px', lineHeight: 1.5 }}>
+            Todos funcionan con reglas fijas: ninguno usa inteligencia artificial. El vigilante (reinicia el motor si se
+            cuelga) y las alertas de Telegram corren en el PC y no reportan su estado aquí.
+          </p>
+        </section>
+
+        <section className="card" aria-label="Operaciones recientes">
+          <h2 className="section-title">Operaciones recientes <small>{plans.length ? `${plans.length} en total` : ''}</small></h2>
+          {plans.length === 0 ? (
+            <p className="card-empty">El bot todavía no ha hecho ninguna operación.</p>
+          ) : (
+            <div className="rows">
+              {plans.slice(0, 6).map((p) => (
+                <div className="row" key={p.key}>
+                  <div className="row-main">
+                    <b>{p.symbol} <span className="muted">{SIDE_LABEL(p.direction)}</span></b>
+                    <span className="row-sub">{STRATEGY_SHORT[p.strategy] ?? p.strategy}, {when(p.at)}{p.legs > 1 ? `, ${p.legs} patas` : ''}</span>
+                  </div>
+                  <div className="row-end">
+                    {p.open ? <span className="chip chip-brass">abierta</span> : (
+                      <>
+                        <b className={tone(p.profit)}>{signed(p.profit)}</b>
+                        <span className="faint">{fmtR(p.r)}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>
