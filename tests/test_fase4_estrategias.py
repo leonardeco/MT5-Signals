@@ -355,3 +355,25 @@ def test_reminder_window_in_local_time():
 def test_no_reminder_without_rebalance_tomorrow():
     assert HBX.rebalance_reminder({"XAUUSD": {"sesiones_para_rebalanceo": 3, "hoy_servidor": "2026-12-18"}}, -5) is None
     assert HBX.rebalance_reminder({}, -5) is None
+
+
+def test_live_r_is_the_volume_weighted_average_of_the_legs(tmp_path, monkeypatch):
+    """Regresión 15-dic: se sumaban las R de las patas y un plan de dos patas valía el doble."""
+    from datetime import datetime
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    import database
+    eng = create_engine(f"sqlite:///{tmp_path / 'r.db'}")
+    database.Base.metadata.create_all(bind=eng)
+    factory = sessionmaker(bind=eng)
+    with factory() as db:
+        for ticket, group, r, vol in ((1, 1, 1.07, 0.5), (2, 1, 0.0, 0.5),        # TP1 + breakeven
+                                      (3, 3, -1.0, 0.1), (4, 3, -1.0, 0.1),       # stop completo
+                                      (5, None, 0.5, 0.2)):                       # orden única
+            db.add(database.TradeRecord(ticket=ticket, symbol="X", direction="BUY", status="CLOSED", r_multiple=r,
+                                        volume_initial=vol, group_id=group, strategy="MOTOR",
+                                        close_time=datetime(2026, 12, 14, 12, 0)))
+        db.commit()
+    monkeypatch.setattr(main, "SessionLocal", factory)
+    rs = sorted(main.live_r_since("MOTOR", None))
+    assert rs == pytest.approx([-1.0, 0.5, 0.535])

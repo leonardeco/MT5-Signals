@@ -396,7 +396,7 @@ def stage_of(strategy: str) -> str:
 
 
 def live_r_since(strategy: str, since_iso: Optional[str]) -> list[float]:
-    """R de cada plan cerrado de la estrategia desde `since_iso` (las dos patas de un plan suman en uno)."""
+    """R de cada plan cerrado de la estrategia desde `since_iso` (promedio ponderado de sus patas)."""
     try:
         with SessionLocal() as db:
             q = db.query(TradeRecord).filter(TradeRecord.status == "CLOSED", TradeRecord.r_multiple.isnot(None))
@@ -407,11 +407,15 @@ def live_r_since(strategy: str, since_iso: Optional[str]) -> list[float]:
             if since_iso:
                 since = datetime.fromisoformat(since_iso).astimezone().replace(tzinfo=None)
                 q = q.filter(TradeRecord.close_time >= since)
+            # La R de cada pata es sobre SU propio riesgo (la mitad del plan): la del plan es el promedio ponderado
+            # por volumen, igual que journal.plans(). Sumarlas duplicaba la R de los planes de dos patas.
             plans: dict = {}
             for t in q.all():
                 key = t.group_id or t.ticket
-                plans[key] = plans.get(key, 0.0) + (t.r_multiple or 0.0)
-        return list(plans.values())
+                num, den = plans.get(key, (0.0, 0.0))
+                vol = t.volume_initial or 0.0
+                plans[key] = (num + (t.r_multiple or 0.0) * vol, den + vol)
+        return [num / den if den else num for num, den in plans.values()]
     except Exception as e:
         print(f"[Etapas] No se pudo leer la bitácora de {strategy}: {e}")
         return []

@@ -3,13 +3,17 @@
 import { db, ensureSchema, resolveUser } from './_lib.js';
 
 function stats(rows) {
-  // Un plan = sus patas (group_id); su R es la suma de las patas
+  // Un plan = sus patas (group_id). La R de cada pata es sobre su propio riesgo, así que la del plan es el promedio
+  // ponderado por volumen (igual que journal.plans en el motor); sumarlas duplicaba la R de los planes de dos patas.
   const plans = new Map();
   for (const t of rows) {
     if (t.status !== 'CLOSED' || t.r_multiple == null) continue;
     const key = `${t.strategy || 'MOTOR'}:${t.group_id || t.ticket}`;
-    const p = plans.get(key) || { strategy: t.strategy || 'MOTOR', r: 0 };
-    p.r += Number(t.r_multiple);
+    const p = plans.get(key) || { strategy: t.strategy || 'MOTOR', num: 0, den: 0, r: 0 };
+    const vol = Number(t.volume) || 0;
+    p.num += Number(t.r_multiple) * vol;
+    p.den += vol;
+    p.r = p.den ? p.num / p.den : Number(t.r_multiple);
     plans.set(key, p);
   }
   const by = {};
