@@ -261,7 +261,7 @@ Cómo quedó:
   - `/api/bot`: el celular lee;
   - `/api/command`: pausar o reanudar, a través de Blob para no despertar a Neon.
 - `cloud_sync.py` envía cuando algo cambia y cada 15 minutos. Así Neon duerme el resto del tiempo y no se pasa de las horas de cómputo gratis.
-- La app publicada tiene las pestañas **Bot** (funciona con el PC apagado) y **Mercado** (en vivo).
+- La app publicada tiene las pestañas **Resumen** (funciona con el PC apagado), **Mercado** (señales en vivo), **Análisis** (prueba a futuro) y **Usuarios** (solo el administrador).
 - Verificado en vivo:
   - el motor sincronizó y la nube devolvió cuenta, etapas, operaciones, avisos y prueba a futuro;
   - sin clave, o con una falsa, responde 401;

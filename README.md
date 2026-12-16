@@ -75,7 +75,7 @@ flowchart LR
         INV["MetaTrader de investigación<br/>(/portable)"] -.- LAB["research/<br/>laboratorio"]
     end
     subgraph Nube["☁️ Vercel"]
-        APP["App React<br/>Login · Bot · Mercado · Usuarios"]
+        APP["App React<br/>Login · Resumen · Mercado · Análisis · Usuarios"]
         API["Funciones<br/>/api/auth · /api/users · /api/sync · /api/bot · /api/command"]
         NEON[("Neon Postgres<br/>copia + cuentas · plan gratis")]
         BLOB[("Blob<br/>vista Mercado · órdenes pausa")]
@@ -125,16 +125,20 @@ Todo en [Riesgo y seguridad](docs/riesgo-y-seguridad.md).
 
 Abre **[mt5-signals.vercel.app](https://mt5-signals.vercel.app)** e inicia sesión o crea tu cuenta con correo y contraseña (incluye ojito para mostrar/ocultar la clave).
 
-- **🤖 Bot** *(funciona aunque el PC esté apagado: muestra lo último sincronizado en Neon)*:
-  - estado operativo en Demo, horario de sesión (`02:00–16:00 COL`), saldo y resultado del día;
-  - **curva de equidad** interactiva (**24 h / 7 días / 30 días**) con variación en dinero y `%`;
-  - **radar en vivo de los 5 activos** (`XAUUSD`, `EURUSD`, `GBPUSD`, `US100`, `USDJPY`) y estado de cada setup;
-  - estrategias activas, días para el próximo rebalanceo de H-B, posiciones abiertas, últimas operaciones en R, prueba a futuro y avisos;
-  - botón **Pausar o Quitar la pausa** (exclusivo para el administrador; el PC lo aplica en menos de un minuto).
-- **📈 Mercado**: detalle de señales y gráfico cuando el motor está conectado.
+- **📊 Resumen** *(funciona aunque el PC esté apagado: muestra lo último sincronizado en Neon)*:
+  - una frase con el estado del bot («Operando solo en demo», «En pausa», «Kill switch activo»…) y el horario de sesión (`02:00–16:00 COL`);
+  - saldo y **curva de equidad** interactiva (**24 h / 7 días / 30 días**) con la variación en dinero y `%`, y cuánto falta para el límite de pérdida del día;
+  - posiciones abiertas y últimas operaciones (las dos patas de un plan cuentan como una, con su resultado en R);
+  - estrategias con su etapa y los días para el próximo rebalanceo de H-B;
+  - estado del sistema (PC, MetaTrader, Guardián) y avisos recientes, plegados;
+  - botón **Pausar entradas o Quitar la pausa** (exclusivo para el administrador; el PC lo aplica en menos de un minuto).
+- **📈 Mercado**: las señales de los 5 activos (`XAUUSD`, `EURUSD`, `GBPUSD`, `US100`, `USDJPY`) y el copiloto; el gráfico de velas aparece en el panel local, donde está el motor.
+- **🔬 Análisis**: la prueba a futuro de cada estrategia, con una barra de cuántas operaciones faltan para poder decidir (85 del Motor, 30 de H-B) y cómo leer la R y la fiabilidad.
 - **🛡️ Usuarios** *(exclusiva del administrador)*:
   - agregar o pre-autorizar correos (con o sin contraseña inicial), bloquear/reactivar o eliminar cuentas (cerrando sus sesiones al instante);
   - alternar con un clic entre **Registro abierto** (visitantes entran en modo lectura para ver el Demo) y **Solo autorizados**.
+
+El panel local (`http://localhost:5180` con `start_terminal.bat`) tiene tres pestañas: **Control** (cuenta, auto-trading, kill switch, posiciones y etapas de las estrategias), **Mercado** (gráfico, señales y copiloto) y **Análisis** (backtest, prueba a futuro y bitácora).
 
 ## 🚀 Instalación
 
@@ -161,7 +165,7 @@ En MetaTrader, enciende **Algo Trading**. En el panel local, pon las estrategias
 ## 🗓 Uso diario
 
 - **No hace falta mirar nada.** Mantén el PC encendido en horario de mercado (lunes a viernes de 02:00 a 16:00, hora de Colombia) y la víspera de cada rebalanceo de H-B; el aviso llega por Telegram.
-- `/estado` en Telegram o la pestaña **Bot** del celular para ver cómo va.
+- `/estado` en Telegram o la pestaña **Resumen** del celular para ver cómo va.
 - `/pausar` o el botón **Pausar** para frenar las entradas nuevas.
 - `.\servicio_motor.ps1 estado` o `python diagnostico.py` si algo no cuadra.
 
