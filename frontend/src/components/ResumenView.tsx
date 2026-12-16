@@ -219,32 +219,6 @@ export const ResumenView: React.FC<{ bot: CloudBot; user: CloudUser; onMessage: 
             </div>
           )}
         </section>
-
-        <section className="card" aria-label="Operaciones recientes">
-          <h2 className="section-title">Operaciones recientes <small>{plans.length ? `${plans.length} en total` : ''}</small></h2>
-          {plans.length === 0 ? (
-            <p className="card-empty">El bot todavía no ha hecho ninguna operación.</p>
-          ) : (
-            <div className="rows">
-              {plans.slice(0, 8).map((p) => (
-                <div className="row" key={p.key}>
-                  <div className="row-main">
-                    <b>{p.symbol} <span className="muted">{SIDE_LABEL(p.direction)}</span></b>
-                    <span className="row-sub">{STRATEGY_SHORT[p.strategy] ?? p.strategy}, {when(p.at)}{p.legs > 1 ? `, ${p.legs} patas` : ''}</span>
-                  </div>
-                  <div className="row-end">
-                    {p.open ? <span className="chip chip-brass">abierta</span> : (
-                      <>
-                        <b className={tone(p.profit)}>{signed(p.profit)}</b>
-                        <span className="faint">{fmtR(p.r)}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
       </div>
 
       <div className="stack">
@@ -270,6 +244,32 @@ export const ResumenView: React.FC<{ bot: CloudBot; user: CloudUser; onMessage: 
               );
             })}
           </div>
+        </section>
+
+        <section className="card" aria-label="Operaciones recientes">
+          <h2 className="section-title">Operaciones recientes <small>{plans.length ? `${plans.length} en total` : ''}</small></h2>
+          {plans.length === 0 ? (
+            <p className="card-empty">El bot todavía no ha hecho ninguna operación.</p>
+          ) : (
+            <div className="rows">
+              {plans.slice(0, 6).map((p) => (
+                <div className="row" key={p.key}>
+                  <div className="row-main">
+                    <b>{p.symbol} <span className="muted">{SIDE_LABEL(p.direction)}</span></b>
+                    <span className="row-sub">{STRATEGY_SHORT[p.strategy] ?? p.strategy}, {when(p.at)}{p.legs > 1 ? `, ${p.legs} patas` : ''}</span>
+                  </div>
+                  <div className="row-end">
+                    {p.open ? <span className="chip chip-brass">abierta</span> : (
+                      <>
+                        <b className={tone(p.profit)}>{signed(p.profit)}</b>
+                        <span className="faint">{fmtR(p.r)}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="card" aria-label="Sistema" style={{ paddingBottom: 0 }}>
